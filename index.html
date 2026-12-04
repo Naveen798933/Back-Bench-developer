@@ -76,6 +76,9 @@
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <span>⌘K</span>
                 </button>
+                <button id="sound-toggle" class="icon-btn magnetic" aria-label="Toggle UI Sound Effects" title="Toggle UI Sounds">
+                    <i class="fa-solid fa-volume-high"></i>
+                </button>
                 <button id="theme-toggle" class="icon-btn magnetic" aria-label="Toggle Dark or Light Theme">
                     <i class="fa-solid fa-moon"></i>
                 </button>
@@ -592,6 +595,20 @@
             </div>
         </div>
     </div>
+    <!-- Resume Preview Modal -->
+    <div id="resume-modal" class="modal-overlay" aria-hidden="true">
+        <div class="modal-content glass-card" style="width: min(900px, 94vw); height: 85vh; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="margin: 0;">Resume Preview</h3>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <a href="Naveen_Kota_Resume%20(5).pdf" download class="btn-primary btn-sm"><i class="fa-solid fa-download"></i> Download PDF</a>
+                    <button class="modal-close icon-btn magnetic" id="close-resume-modal" aria-label="Close Resume Modal"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+            <iframe src="Naveen_Kota_Resume%20(5).pdf" title="Naveen Kota Resume" style="flex: 1; width: 100%; border: none; border-radius: 10px; background: #fff;"></iframe>
+        </div>
+    </div>
+
     <!-- Command Palette Modal (Cmd+K / Ctrl+K) -->
     <div id="cmd-palette-overlay" class="cmd-palette-overlay" aria-hidden="true">
         <div class="cmd-palette glass-card" role="dialog" aria-label="Command Palette">

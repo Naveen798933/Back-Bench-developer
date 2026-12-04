@@ -426,7 +426,13 @@ if (scrollTopBtn) {
 
 // --- 15. Futuristic UI UX Sounds ---
 let audioCtx = null;
+let soundEnabled = true;
+try {
+    soundEnabled = localStorage.getItem('portfolio_sound') !== 'off';
+} catch (e) {}
+
 function playHoverSound() {
+    if (!soundEnabled) return;
     try {
         if (!audioCtx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1001,3 +1007,67 @@ document.querySelectorAll('a[href^="mailto:"], a[href^="tel:"]').forEach(link =>
         }
     });
 });
+
+// --- 28. Sound Toggle, Resume Preview Modal & Live GitHub Stats ---
+const soundToggleBtn = document.getElementById('sound-toggle');
+if (soundToggleBtn) {
+    const updateSoundIcon = () => {
+        const icon = soundToggleBtn.querySelector('i');
+        if (icon) {
+            icon.className = soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
+        }
+    };
+    updateSoundIcon();
+    soundToggleBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        updateSoundIcon();
+        try {
+            localStorage.setItem('portfolio_sound', soundEnabled ? 'on' : 'off');
+        } catch (e) {}
+        if (typeof showToast === 'function') {
+            showToast(soundEnabled ? 'UI Sounds Enabled' : 'UI Sounds Muted');
+        }
+    });
+}
+
+const resumeModal = document.getElementById('resume-modal');
+const closeResumeModalBtn = document.getElementById('close-resume-modal');
+const resumeBtns = document.querySelectorAll('.resume-btn');
+if (resumeModal && resumeBtns.length) {
+    resumeBtns.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            resumeModal.classList.add('active');
+            resumeModal.setAttribute('aria-hidden', 'false');
+        });
+    });
+    if (closeResumeModalBtn) {
+        closeResumeModalBtn.addEventListener('click', () => {
+            resumeModal.classList.remove('active');
+            resumeModal.setAttribute('aria-hidden', 'true');
+        });
+    }
+    resumeModal.addEventListener('click', (e) => {
+        if (e.target === resumeModal) {
+            resumeModal.classList.remove('active');
+            resumeModal.setAttribute('aria-hidden', 'true');
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && resumeModal.classList.contains('active')) {
+            resumeModal.classList.remove('active');
+            resumeModal.setAttribute('aria-hidden', 'true');
+        }
+    });
+}
+
+fetch('https://api.github.com/users/Naveen798933')
+    .then(res => (res.ok ? res.json() : null))
+    .then(data => {
+        if (!data || typeof data.public_repos !== 'number') return;
+        const ghStats = document.getElementById('github-live-stats');
+        if (ghStats) {
+            ghStats.textContent = `${data.public_repos} Public Repos • ${data.followers} Followers`;
+        }
+    })
+    .catch(() => {});
