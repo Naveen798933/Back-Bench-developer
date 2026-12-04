@@ -567,6 +567,7 @@ const closeModalBtn = document.getElementById('close-modal');
 
 if(modalOverlay && modalBody) {
     document.querySelectorAll('.project-card .btn-primary').forEach((btn, index) => {
+        if (btn.hasAttribute('data-live-url')) return;
         // Change text from Live Demo to Deep Dive for premium feel
         btn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i> Deep Dive';
         btn.addEventListener('click', (e) => {
@@ -629,15 +630,26 @@ function initSkillGlobe() {
         const phi = Math.acos(-1 + (2 * i) / skills.length);
         const theta = Math.sqrt(skills.length * Math.PI) * phi;
 
-        const dotGeom = new THREE.SphereGeometry(2, 12, 12);
-        const dotMat = new THREE.MeshBasicMaterial({ color: 0x4FACFE });
-        const dot = new THREE.Mesh(dotGeom, dotMat);
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.font = 'bold 28px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#00f2fe';
+        ctx.fillText(skill, 128, 32);
 
-        dot.position.x = 150 * Math.cos(theta) * Math.sin(phi);
-        dot.position.y = 150 * Math.sin(theta) * Math.sin(phi);
-        dot.position.z = 150 * Math.cos(phi);
-        
-        group.add(dot);
+        const texture = new THREE.CanvasTexture(canvas);
+        const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.scale.set(90, 22.5, 1);
+
+        sprite.position.x = 150 * Math.cos(theta) * Math.sin(phi);
+        sprite.position.y = 150 * Math.sin(theta) * Math.sin(phi);
+        sprite.position.z = 150 * Math.cos(phi);
+
+        group.add(sprite);
     });
 
     camera.position.z = 400;
@@ -909,5 +921,42 @@ if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {
             // Ignore registration errors in unsupported contexts
         });
+    });
+}
+
+// --- 26. Toast Notifications & Email Contact Fallback ---
+function showToast(message) {
+    let toast = document.getElementById('portfolio-toast');
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'portfolio-toast';
+        toast.style.cssText = 'position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:12px;background:rgba(5,8,22,0.92);color:#00f2fe;border:1px solid rgba(0,242,254,0.35);font-size:0.9rem;z-index:10000;box-shadow:0 12px 30px rgba(0,0,0,0.4);opacity:0;transition:opacity 0.25s ease;';
+        document.body.appendChild(toast);
+    }
+    toast.textContent = message;
+    toast.style.opacity = '1';
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => {
+        toast.style.opacity = '0';
+    }, 3000);
+}
+
+const sendEmailBtn = document.getElementById('send-email-btn');
+if (sendEmailBtn && contactForm) {
+    sendEmailBtn.addEventListener('click', () => {
+        const name = (document.getElementById('name')?.value || '').trim();
+        const email = (document.getElementById('email')?.value || '').trim();
+        const message = (document.getElementById('message')?.value || '').trim();
+
+        if (!name || !email || !message) {
+            showToast('Please fill in your name, email, and message.');
+            return;
+        }
+
+        const subject = encodeURIComponent(`Portfolio Inquiry from ${name}`);
+        const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
+        window.location.href = `mailto:naveenkota798933@gmail.com?subject=${subject}&body=${body}`;
+        showToast('Opening your email client...');
+        contactForm.reset();
     });
 }
