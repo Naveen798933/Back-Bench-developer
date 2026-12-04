@@ -1602,3 +1602,51 @@ footer {
         scroll-behavior: auto !important;
     }
 }
+
+/* =========================================================================
+   UI/UX Polish: Navbar Command Trigger, Active Scroll-Spy & Card Elevation
+   ========================================================================= */
+.cmd-trigger-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.cmd-trigger-btn:hover {
+    border-color: rgba(0, 242, 254, 0.5);
+    background: rgba(0, 242, 254, 0.12);
+    box-shadow: 0 0 14px rgba(0, 242, 254, 0.25);
+}
+
+.cmd-trigger-btn span {
+    opacity: 0.8;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.nav-links a.active-link {
+    color: #00f2fe;
+}
+
+.project-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.project-card:hover {
+    border-color: rgba(0, 242, 254, 0.35);
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35), 0 0 24px rgba(0, 242, 254, 0.12);
+}
+
+@media (max-width: 768px) {
+    .cmd-trigger-btn span {
+        display: none;
+    }
+}

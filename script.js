@@ -960,3 +960,44 @@ if (sendEmailBtn && contactForm) {
         contactForm.reset();
     });
 }
+
+// --- 27. Navbar Command Palette Trigger, Scroll-Spy & Copy UX ---
+const cmdTriggerBtn = document.getElementById('cmd-palette-trigger');
+if (cmdTriggerBtn) {
+    cmdTriggerBtn.addEventListener('click', () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    });
+}
+
+const navSectionLinks = document.querySelectorAll('.nav-links a[href^="#"]');
+if (navSectionLinks.length) {
+    const sections = Array.from(navSectionLinks)
+        .map(link => document.querySelector(link.getAttribute('href')))
+        .filter(Boolean);
+
+    const spyObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                const id = entry.target.getAttribute('id');
+                navSectionLinks.forEach(link => {
+                    link.classList.toggle('active-link', link.getAttribute('href') === `#${id}`);
+                });
+            }
+        });
+    }, { rootMargin: '-40% 0px -50% 0px' });
+
+    sections.forEach(sec => spyObserver.observe(sec));
+}
+
+document.querySelectorAll('a[href^="mailto:"], a[href^="tel:"]').forEach(link => {
+    link.addEventListener('click', () => {
+        const value = link.getAttribute('href').replace(/^(mailto:|tel:)/, '');
+        if (navigator.clipboard && value) {
+            navigator.clipboard.writeText(value).then(() => {
+                if (typeof showToast === 'function') {
+                    showToast(`Copied ${value} to clipboard`);
+                }
+            }).catch(() => {});
+        }
+    });
+});
