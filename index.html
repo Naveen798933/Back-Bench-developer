@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Naveen Kota | Premium Full Stack Developer</title>
+    <meta name="description" content="Portfolio of Naveen Kota, Full Stack Web Developer & AI Enthusiast. Building premium digital experiences.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@300;400;600;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Icons (FontAwesome) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#00f2fe">
+</head>
+<body class="dark-theme">
+    <!-- Ambient Glow Blob -->
+    <div id="ambient-glow"></div>
+
+    <!-- Custom Cursor with SVG Scroll Ring -->
+    <div class="cursor"></div>
+    <div class="cursor-follower">
+        <svg class="ring-svg" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="45" class="cursor-ring"></circle>
+        </svg>
+    </div>
+
+    <!-- Scroll Progress -->
+    <div class="scroll-progress-container">
+        <div class="scroll-progress" id="scroll-progress"></div>
+    </div>
+
+    <!-- Preloader -->
+    <div id="preloader">
+        <div class="loader-content">
+            <span class="loader-text">N</span>
+            <div class="loader-line"></div>
+            <span class="loader-text">K</span>
+        </div>
+    </div>
+
+    <!-- ThreeJS WebGL Background -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Navigation -->
+    <nav id="navbar">
+        <div class="nav-container">
+            <a href="#home" class="logo">
+                <span class="gradient-text">N.Kota</span>
+            </a>
+            <div class="hamburger">
+                <span></span><span></span><span></span>
+            </div>
+            <ul class="nav-links">
+                <li><a href="#about" class="nav-link">About</a></li>
+                <li><a href="#skills" class="nav-link">Skills</a></li>
+                <li><a href="#experience" class="nav-link">Experience</a></li>
+                <li><a href="#projects" class="nav-link">Projects</a></li>
+                <li><a href="#contact" class="nav-link">Contact</a></li>
+            </ul>
+            <div class="nav-actions">
+                <button id="theme-toggle" class="icon-btn magnetic">
+                    <i class="fa-solid fa-moon"></i>
+                </button>
+                <a href="Naveen_Kota_Resume (5).pdf" class="btn-primary resume-btn magnetic" download>
+                    <i class="fa-solid fa-download"></i> Download CV
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Hero Section -->
+        <section id="home" class="hero">
+            <div class="hero-content">
+                <div class="status-badge fade-up">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Available for work</span>
+                    <span class="status-divider">|</span>
+                    <span class="local-time" id="local-time">--:--</span>
+                </div>
+                <div class="glitch-wrapper">
+                    <h1 class="hero-title" data-text="Naveen Kota">Naveen Kota</h1>
+                </div>
+                <h2 class="hero-subtitle">
+                    <span id="typed-text"></span>
+                </h2>
+                <p class="hero-description fade-up">
+                    Full Stack Web Developer & AI Enthusiast from Vijayawada, India. <br>
+                    Crafting futuristic, high-performance web applications.
+                </p>
+                <div class="hero-buttons fade-up">
+                    <a href="#projects" class="btn-glow magnetic">View Work <i class="fa-solid fa-arrow-right"></i></a>
+                    <div class="social-icons">
+                        <a href="https://www.linkedin.com/in/naveen-kota-595924378" target="_blank" class="glass-icon magnetic"><i class="fa-brands fa-linkedin-in"></i></a>
+                        <a href="https://github.com/Naveen798933" target="_blank" class="glass-icon magnetic"><i class="fa-brands fa-github"></i></a>
+                        <a href="https://www.instagram.com/_mr__poison_.x" target="_blank" class="glass-icon magnetic">
+                            <span class="insta-name">mr__poison</span>
+                            <i class="fa-brands fa-instagram"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="scroll-indicator">
+                <div class="mouse">
+                    <div class="wheel"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Infinite Tech Marquee -->
+        <div class="tech-marquee-wrapper fade-up">
+            <div class="tech-marquee">
+                <!-- Repeated sequence for seamless scrolling -->
+                <span>React</span><span class="dot">•</span>
+                <span>Node.js</span><span class="dot">•</span>
+                <span>Python</span><span class="dot">•</span>
+                <span>Three.js</span><span class="dot">•</span>
+                <span>GSAP</span><span class="dot">•</span>
+                <span>Tailwind</span><span class="dot">•</span>
+                <span>Firebase</span><span class="dot">•</span>
+                <span>Java</span><span class="dot">•</span>
+                <span>MongoDB</span><span class="dot">•</span>
+                <span>AWS</span><span class="dot">•</span>
+                
+                <span>React</span><span class="dot">•</span>
+                <span>Node.js</span><span class="dot">•</span>
+                <span>Python</span><span class="dot">•</span>
+                <span>Three.js</span><span class="dot">•</span>
+                <span>GSAP</span><span class="dot">•</span>
+                <span>Tailwind</span><span class="dot">•</span>
+                <span>Firebase</span><span class="dot">•</span>
+                <span>Java</span><span class="dot">•</span>
+                <span>MongoDB</span><span class="dot">•</span>
+                <span>AWS</span><span class="dot">•</span>
+            </div>
+        </div>
+
+        <!-- About Section -->
+        <section id="about" class="section">
+            <div class="container auto-grid">
+                <div class="about-image-wrapper reveal-left">
+                    <div class="about-image-inner glass-card">
+                        <!-- Actual Developer Image -->
+                        <img src="image/main photo.jpeg" alt="Naveen Kota" class="profile-img">
+                        <div class="floating-badge badge-1"><i class="fa-solid fa-code"></i> Developer</div>
+                        <div class="floating-badge badge-2"><i class="fa-solid fa-brain"></i> AI Enthusiast</div>
+                    </div>
+                </div>
+                <div class="about-text reveal-right">
+                    <h2 class="section-title">Beyond the <span class="gradient-text">Code</span></h2>
+                    <p class="premium-lead">I engineer state-of-the-art digital ecosystems that merge aesthetic brilliance with uncompromised performance.</p>
+                    <p>My journey in software engineering is driven by a passion for innovation. I specialize in building next-generation web applications utilizing robust frontend and backend architectures. With a keen eye for Apple & Tesla-level design minimalism, I focus on turning complex problems into elegant, user-centric solutions.</p>
+                    
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="info-label">Location</span>
+                            <span class="info-value">Vijayawada, India</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Email</span>
+                            <span class="info-value"><a href="mailto:naveenkota68@gmail.com">naveenkota68@gmail.com</a></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Phone</span>
+                            <span class="info-value">+91 7989335769</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stats Counter Section -->
+        <section id="stats" class="section stats-section">
+            <div class="container flex-grid">
+                <div class="stat-card glass-card stat-reveal">
+                    <h3 class="counter" data-target="1000">0</h3><span class="plus">+</span>
+                    <p>Hours Coded</p>
+                </div>
+                <div class="stat-card glass-card stat-reveal delay-1">
+                    <h3 class="counter" data-target="25">0</h3><span class="plus">+</span>
+                    <p>Projects Built</p>
+                </div>
+                <div class="stat-card glass-card stat-reveal delay-2">
+                    <h3 class="counter" data-target="50">0</h3><span class="plus">+</span>
+                    <p>Technologies Explored</p>
+                </div>
+                <div class="stat-card glass-card stat-reveal delay-3">
+                    <h3 class="counter" data-target="100">0</h3><span class="plus">%</span>
+                    <p>Self-Taught</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Skills Section -->
+        <section id="skills" class="section">
+            <div class="container text-center">
+                <h2 class="section-title reveal-up" data-text="Tech Arsenal">Tech <span class="gradient-text">Arsenal</span></h2>
+                <div class="skills-wrapper">
+                    <div id="skill-globe-container" class="reveal-up delay-1"></div>
+                    <div class="skills-grid reveal-up delay-2">
+                    <!-- HTML -->
+                    <div class="skill-card glass-card tilt-card">
+                        <i class="fa-brands fa-html5 skill-icon html-color"></i>
+                        <h3>HTML5</h3>
+                        <div class="skill-bar"><div class="skill-level" style="width: 95%;"></div></div>
+                    </div>
+                    <!-- CSS -->
+                    <div class="skill-card glass-card tilt-card">
+                        <i class="fa-brands fa-css3-alt skill-icon css-color"></i>
+                        <h3>Advanced CSS</h3>
+                        <div class="skill-bar"><div class="skill-level" style="width: 90%;"></div></div>
+                    </div>
+                    <!-- JavaScript -->
+                    <div class="skill-card glass-card tilt-card">
+                        <i class="fa-brands fa-js skill-icon js-color"></i>
+                        <h3>JavaScript</h3>
+                        <div class="skill-bar"><div class="skill-level" style="width: 85%;"></div></div>
+                    </div>
+                    <!-- Java -->
+                    <div class="skill-card glass-card tilt-card">
+                        <i class="fa-brands fa-java skill-icon java-color"></i>
+                        <h3>Java</h3>
+                        <div class="skill-bar"><div class="skill-level" style="width: 80%;"></div></div>
+                    </div>
+                    <!-- Python -->
+                    <div class="skill-card glass-card tilt-card">
+                        <i class="fa-brands fa-python skill-icon py-color"></i>
+                        <h3>Python</h3>
+                        <div class="skill-bar"><div class="skill-level" style="width: 75%;"></div></div>
+                    </div>
+                    <!-- Firebase -->
+                    <div class="skill-card glass-card tilt-card">
+                        <i class="fa-solid fa-server skill-icon fb-color"></i>
+                        <h3>Firebase</h3>
+                        <div class="skill-bar"><div class="skill-level" style="width: 85%;"></div></div>
+                    </div>
+                    <!-- AI Tools -->
+                    <div class="skill-card glass-card tilt-card">
+                        <i class="fa-solid fa-robot skill-icon ai-color"></i>
+                        <h3>AI Tools</h3>
+                        <div class="skill-bar"><div class="skill-level" style="width: 90%;"></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+        <!-- Experience Timeline -->
+        <section id="experience" class="section">
+            <div class="container text-center">
+                <h2 class="section-title reveal-up" data-text="Professional Milestones">Professional <span class="gradient-text">Milestones</span></h2>
+                <div class="timeline">
+                    <!-- Item 1 -->
+                    <div class="timeline-item reveal-up">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content glass-card">
+                            <span class="timeline-date">Recent</span>
+                            <h3 class="timeline-role">Web Developer Intern</h3>
+                            <h4 class="timeline-company">Cognifyz Technologies</h4>
+                            <p>Engineered responsive web applications utilizing modern front-end frameworks. Collaborated with cross-functional teams to deliver scalable digital solutions, emphasizing performance optimization and pixel-perfect UI execution.</p>
+                        </div>
+                    </div>
+                    <!-- Item 2 -->
+                    <div class="timeline-item reveal-up delay-1">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content glass-card">
+                            <span class="timeline-date">Previous</span>
+                            <h3 class="timeline-role">Web Developer Intern</h3>
+                            <h4 class="timeline-company">BIST Technologies</h4>
+                            <p>Architected interactive user interfaces, refactoring legacy codebases into modern component-driven architectures. Integrated backend APIs and improved overall application loading times.</p>
+                        </div>
+                    </div>
+                    <!-- Item 3 -->
+                    <div class="timeline-item reveal-up delay-2">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content glass-card">
+                            <span class="timeline-date">Upskilling</span>
+                            <h3 class="timeline-role">AI Workshop Participant</h3>
+                            <h4 class="timeline-company">BE10X</h4>
+                            <p>Mastered advanced AI tools integration for development workflows. Explored prompt engineering, automation scripts, and LLM implementation to accelerate development velocity.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Projects Section -->
+        <section id="projects" class="section">
+            <div class="container">
+                <h2 class="section-title text-center reveal-up" data-text="Featured Innovations">Featured <span class="gradient-text">Innovations</span></h2>
+                <div class="project-filters reveal-up" id="project-filters">
+                    <button class="filter-btn active" data-filter="all">All</button>
+                    <button class="filter-btn" data-filter="ai">AI</button>
+                    <button class="filter-btn" data-filter="webgl">WebGL</button>
+                    <button class="filter-btn" data-filter="fullstack">Full Stack</button>
+                </div>
+                <div class="projects-grid">
+                    <!-- Project 1: Nexus -->
+                    <div class="project-card glass-card tilt-card reveal-up">
+                        <div class="project-img-wrapper">
+                            <div class="project-overlay"></div>
+                            <div class="mockup-bg mockup-1" style="background: linear-gradient(135deg, #FF0076 0%, #590FB7 100%);">
+                                <i class="fa-solid fa-microchip fa-3x"></i>
+                            </div>
+                        </div>
+                        <div class="project-content">
+                            <div class="tags"><span class="tag">AI Engine</span><span class="tag">Python</span><span class="tag">React</span></div>
+                            <h3 class="project-title">Nexus - AI Web Builder</h3>
+                            <p class="project-desc">A prompt-driven platform that dynamically generates production-ready UI components and logic via LLM integration.</p>
+                            <div class="project-links">
+                                <a href="#" class="btn-primary btn-sm magnetic"><i class="fa-solid fa-eye"></i> Live Demo</a>
+                                <a href="https://github.com/Naveen798933" target="_blank" class="btn-secondary btn-sm magnetic"><i class="fa-brands fa-github"></i> View Code</a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Project 2: Nova -->
+                    <div class="project-card glass-card tilt-card reveal-up delay-1">
+                        <div class="project-img-wrapper">
+                            <div class="project-overlay"></div>
+                            <div class="mockup-bg mockup-2" style="background: linear-gradient(135deg, #00C9FF 0%, #92FE9D 100%);">
+                                <i class="fa-solid fa-satellite-dish fa-3x"></i>
+                            </div>
+                        </div>
+                        <div class="project-content">
+                            <div class="tags"><span class="tag">Firebase</span><span class="tag">WebRTC</span><span class="tag">JavaScript</span></div>
+                            <h3 class="project-title">Nova - Real-Time IDE</h3>
+                            <p class="project-desc">An ultra-low latency collaboration workspace for remote teams featuring live-code syncing and secure video transmission.</p>
+                            <div class="project-links">
+                                <a href="#" class="btn-primary btn-sm magnetic"><i class="fa-solid fa-eye"></i> Live Demo</a>
+                                <a href="https://github.com/Naveen798933" target="_blank" class="btn-secondary btn-sm magnetic"><i class="fa-brands fa-github"></i> View Code</a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Project 3: Sentient -->
+                    <div class="project-card glass-card tilt-card reveal-up delay-2">
+                        <div class="project-img-wrapper">
+                            <div class="project-overlay"></div>
+                            <div class="mockup-bg mockup-3" style="background: linear-gradient(135deg, #2A0845 0%, #6441A5 100%);">
+                                <i class="fa-solid fa-eye fa-3x"></i>
+                            </div>
+                        </div>
+                        <div class="project-content">
+                            <div class="tags"><span class="tag">Three.js</span><span class="tag">TensorFlow</span><span class="tag">WebGL</span></div>
+                            <h3 class="project-title">Sentient.js - Emotion Engine</h3>
+                            <p class="project-desc">A browser-based eye-tracking controller that adapts 3D environments based on real-time facial expression analysis.</p>
+                            <div class="project-links">
+                                <a href="#" class="btn-primary btn-sm magnetic"><i class="fa-solid fa-eye"></i> Live Demo</a>
+                                <a href="https://github.com/Naveen798933" target="_blank" class="btn-secondary btn-sm magnetic"><i class="fa-brands fa-github"></i> View Code</a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Project 4: Aegis -->
+                    <div class="project-card glass-card tilt-card reveal-up">
+                        <div class="project-img-wrapper">
+                            <div class="project-overlay"></div>
+                            <div class="mockup-bg mockup-4" style="background: linear-gradient(135deg, #F5AF19 0%, #F12711 100%); display:flex; align-items:center; justify-content:center;">
+                                <i class="fa-solid fa-shield-halved fa-3x" style="color: rgba(255,255,255,0.8);"></i>
+                            </div>
+                        </div>
+                        <div class="project-content">
+                            <div class="tags"><span class="tag">Java</span><span class="tag">Spring Boot</span><span class="tag">Crypto</span></div>
+                            <h3 class="project-title">Aegis - Decentralized Vault</h3>
+                            <p class="project-desc">A zero-knowledge proof integrated asset management system ensuring absolute data privacy and cryptographic security.</p>
+                            <div class="project-links">
+                                <a href="#" class="btn-primary btn-sm magnetic"><i class="fa-solid fa-eye"></i> Live Demo</a>
+                                <a href="https://github.com/Naveen798933" target="_blank" class="btn-secondary btn-sm magnetic"><i class="fa-brands fa-github"></i> View Code</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Achievements Gallery -->
+        <section id="achievements" class="section">
+            <div class="container">
+                <h2 class="section-title text-center reveal-up"><span class="gradient-text">Continuous</span> Growth</h2>
+                <div class="masonry-grid reveal-up delay-1">
+                    <div class="masonry-item glass-card image-hover">
+                        <div class="achieve-bg" style="background: linear-gradient(45deg, #FFB75E, #ED8F03);">
+                            <i class="fa-brands fa-youtube fa-2x"></i>
+                            <h4>Self-Taught Developer</h4>
+                        </div>
+                    </div>
+                    <div class="masonry-item glass-card image-hover tall">
+                        <div class="achieve-bg" style="background: linear-gradient(45deg, #11998e, #38ef7d);">
+                            <i class="fa-solid fa-laptop-code fa-3x"></i>
+                            <h4>Passionate Student</h4>
+                            <p>Constantly learning new frameworks and full-stack architectures through global tech networks.</p>
+                        </div>
+                    </div>
+                    <div class="masonry-item glass-card image-hover">
+                        <div class="achieve-bg" style="background: linear-gradient(45deg, #8E2DE2, #4A00E0);">
+                            <i class="fa-brands fa-github fa-2x"></i>
+                            <h4>Open Source Explorer</h4>
+                        </div>
+                    </div>
+                    <div class="masonry-item glass-card image-hover wide">
+                        <div class="achieve-bg" style="background: linear-gradient(45deg, #FC466B, #3F5EFB);">
+                            <i class="fa-solid fa-network-wired fa-3x"></i>
+                            <h4>Social Media Tech Community</h4>
+                            <p>Absorbing immense knowledge from tech creators across YouTube, X, and LinkedIn.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Retro Hacker Terminal -->
+        <section id="terminal-section" class="section">
+            <div class="container">
+                <h2 class="section-title text-center reveal-up">Developer <span class="gradient-text">Console</span></h2>
+                <div class="terminal-window glass-card reveal-up delay-1">
+                    <div class="terminal-header">
+                        <div class="term-btn close"></div>
+                        <div class="term-btn min"></div>
+                        <div class="term-btn max"></div>
+                        <span class="term-title">naveen@portfolio:~</span>
+                    </div>
+                    <div class="terminal-body" id="terminal-body">
+                        <div id="term-output">
+                            <p class="term-line"><span class="term-user">naveen@linux:~$</span> Welcome to the automated terminal.</p>
+                            <p class="term-line">Type <span class="term-highlight">'help'</span> to see a list of available commands.</p>
+                        </div>
+                        <div class="term-input-line" style="display:flex; align-items:center;">
+                            <span class="term-user">naveen@linux:~$</span>
+                            <input type="text" id="terminal-input" class="term-input" autocomplete="off" spellcheck="false">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Contact Section -->
+        <section id="contact" class="section contact-section">
+            <div class="container auto-grid">
+                <div class="contact-info reveal-left">
+                    <h2 class="section-title">Let's <span class="gradient-text">Connect</span></h2>
+                    <p class="premium-lead">Ready to build the next big thing? My inbox is always open for innovative ideas and challenging opportunities.</p>
+                    
+                    <div class="contact-cards">
+                        <a href="https://wa.me/917989335769" target="_blank" class="contact-card glass-card tilt-card">
+                            <div class="icon-circle whatsapp"><i class="fa-brands fa-whatsapp"></i></div>
+                            <div>
+                                <h4>WhatsApp Chat</h4>
+                                <span>+91 7989335769</span>
+                            </div>
+                        </a>
+                        <a href="mailto:naveenkota68@gmail.com" class="contact-card glass-card tilt-card">
+                            <div class="icon-circle email"><i class="fa-solid fa-envelope"></i></div>
+                            <div>
+                                <h4>Direct Email</h4>
+                                <span>naveenkota68@gmail.com</span>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+                
+                <div class="contact-form-wrapper glass-card reveal-right">
+                    <form id="contact-form" class="luxury-form">
+                        <div class="input-group">
+                            <input type="text" id="name" required class="form-input">
+                            <label for="name" class="floating-label">Full Name</label>
+                            <div class="input-glow"></div>
+                        </div>
+                        <div class="input-group">
+                            <input type="email" id="email" required class="form-input">
+                            <label for="email" class="floating-label">Email Address</label>
+                            <div class="input-glow"></div>
+                        </div>
+                        <div class="input-group">
+                            <textarea id="message" required class="form-input" rows="4"></textarea>
+                            <label for="message" class="floating-label">Your Message</label>
+                            <div class="input-glow"></div>
+                        </div>
+                        <button type="submit" class="btn-glow full-width">
+                            Send Message <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Floating Actions -->
+    <div class="floating-actions">
+        <!-- Voice Control Feedback -->
+        <div id="voice-feedback" class="glass-card">Listening...</div>
+        
+        <!-- Voice Command Guide -->
+        <div id="voice-guide" class="glass-card">
+            <h4>Common Commands:</h4>
+            <ul>
+                <li>"Who are you?"</li>
+                <li>"Show Skills"</li>
+                <li>"See Projects"</li>
+                <li>"Contact Me"</li>
+                <li>"Download CV"</li>
+            </ul>
+        </div>
+        
+        <!-- Voice Control Button -->
+        <button id="voice-btn" class="icon-btn magnetic tip" data-tip="Voice Control">
+            <i class="fa-solid fa-microphone"></i>
+            <span class="voice-status"></span>
+        </button>
+        <a href="#contact" class="hire-badge magnetic">
+            <span class="pulse-ring"></span>
+            Hire Me
+        </a>
+        <button id="scroll-top" class="icon-btn magnetic">
+            <i class="fa-solid fa-arrow-up"></i>
+        </button>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container text-center">
+            <div class="footer-logo gradient-text">Naveen Kota</div>
+            <p class="copyright">Premium Code Engineered by <span class="white-text">Naveen Kota</span> &copy; <span id="year"></span>. All systems optimal.</p>
+        </div>
+    </footer>
+
+    <!-- Project Deep Dive Modal -->
+    <div id="project-modal" class="modal-overlay">
+        <div class="modal-content glass-card">
+            <button class="modal-close icon-btn magnetic" id="close-modal"><i class="fa-solid fa-xmark"></i></button>
+            <div class="modal-body" id="modal-body-content">
+                <!-- Dynamic Content Injected Here via JS -->
+            </div>
+        </div>
+    </div>
+    <!-- Command Palette Modal (Cmd+K / Ctrl+K) -->
+    <div id="cmd-palette-overlay" class="cmd-palette-overlay" aria-hidden="true">
+        <div class="cmd-palette glass-card" role="dialog" aria-label="Command Palette">
+            <div class="cmd-palette-header">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="cmd-palette-input" placeholder="Type a command or search sections..." autocomplete="off">
+                <kbd class="cmd-kbd">ESC</kbd>
+            </div>
+            <ul id="cmd-palette-list" class="cmd-palette-list"></ul>
+        </div>
+    </div>
+
+    <!-- Libraries -->
+    <!-- GSAP & ScrollTrigger -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Typed.js -->
+    <script src="https://unpkg.com/typed.js@2.0.16/dist/typed.umd.js"></script>
+    <!-- Vanilla Tilt -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.0/vanilla-tilt.min.js"></script>
+    
+    <!-- Custom JS -->
+    <script src="script.js"></script>
+</body>
+</html>
