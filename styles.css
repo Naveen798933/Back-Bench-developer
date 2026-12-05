@@ -1650,3 +1650,79 @@ footer {
         display: none;
     }
 }
+
+/* =========================================================================
+   Motion Graphics & Enhanced Animations
+   ========================================================================= */
+@keyframes auroraFloat {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+        transform: translate3d(24px, -18px, 0) scale(1.06);
+    }
+}
+
+@keyframes floatSlow {
+    0%, 100% {
+        transform: translateY(0px);
+    }
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+@keyframes shimmerSweep {
+    0% {
+        transform: translateX(-120%) skewX(-18deg);
+    }
+    100% {
+        transform: translateX(220%) skewX(-18deg);
+    }
+}
+
+@keyframes modalPopIn {
+    from {
+        opacity: 0;
+        transform: scale(0.94) translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+#ambient-glow {
+    animation: auroraFloat 10s ease-in-out infinite;
+}
+
+.hero-badge,
+.mockup-bg i {
+    animation: floatSlow 4.5s ease-in-out infinite;
+}
+
+.btn-glow {
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-glow::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 45%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: translateX(-120%) skewX(-18deg);
+    pointer-events: none;
+}
+
+.btn-glow:hover::after {
+    animation: shimmerSweep 0.75s ease forwards;
+}
+
+.modal-overlay.active .modal-content,
+.cmd-palette-overlay.active .cmd-palette {
+    animation: modalPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

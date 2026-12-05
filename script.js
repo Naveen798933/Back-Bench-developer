@@ -1071,3 +1071,42 @@ fetch('https://api.github.com/users/Naveen798933')
         }
     })
     .catch(() => {});
+
+// --- 29. Staggered Motion Graphics (GSAP) ---
+if (
+    typeof gsap !== 'undefined' &&
+    typeof ScrollTrigger !== 'undefined' &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+) {
+    const projectGrid = document.querySelector('.projects-grid');
+    if (projectGrid) {
+        gsap.from('.projects-grid .project-card', {
+            scrollTrigger: {
+                trigger: projectGrid,
+                start: 'top 82%',
+                once: true
+            },
+            y: 40,
+            opacity: 0,
+            duration: 0.75,
+            stagger: 0.12,
+            ease: 'power3.out'
+        });
+    }
+
+    const masonryGrid = document.querySelector('.masonry-grid');
+    if (masonryGrid) {
+        gsap.from('.masonry-grid .masonry-item', {
+            scrollTrigger: {
+                trigger: masonryGrid,
+                start: 'top 85%',
+                once: true
+            },
+            scale: 0.92,
+            opacity: 0,
+            duration: 0.65,
+            stagger: 0.1,
+            ease: 'back.out(1.4)'
+        });
+    }
+}
