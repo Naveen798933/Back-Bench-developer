@@ -1110,3 +1110,58 @@ if (
         });
     }
 }
+
+// --- 30. AI Portfolio Assistant (Local Knowledge Base) ---
+(function initAIChat() {
+    const toggleBtn = document.getElementById('ai-chat-toggle');
+    const widget = document.getElementById('ai-chat-widget');
+    const closeBtn = document.getElementById('ai-chat-close');
+    const form = document.getElementById('ai-chat-form');
+    const input = document.getElementById('ai-chat-input');
+    const messages = document.getElementById('ai-chat-messages');
+    if (!toggleBtn || !widget || !form || !input || !messages) return;
+
+    const kb = [
+        { keys: ['skill', 'stack', 'tech', 'react', 'python', 'three', 'java'], reply: 'Naveen specializes in React, Node.js, Python, Three.js/WebGL, Firebase, Java Spring Boot, MongoDB, AWS, and TensorFlow.' },
+        { keys: ['project', 'nexus', 'nova', 'sentient', 'aegis', 'work'], reply: 'Featured projects: 1) Nexus (AI Web Builder), 2) Nova (Real-Time IDE), 3) Sentient.js (WebGL Emotion Engine), 4) Aegis (Zero-Knowledge Vault), plus Apex Constructions & Sky-High Academy.' },
+        { keys: ['contact', 'hire', 'email', 'whatsapp', 'phone', 'reach'], reply: 'You can reach Naveen via WhatsApp or Email in the Contact section, or click the Resume button to preview/download his PDF resume.' },
+        { keys: ['resume', 'cv', 'pdf'], reply: 'Click the Resume button in the hero/navbar (or press Cmd+K -> Download Resume) to preview and download Naveen_Kota_Resume.' },
+        { keys: ['who', 'about', 'naveen', 'location', 'india'], reply: 'Naveen Kota is a Full Stack Web Developer & AI Enthusiast from Vijayawada, India, focused on scalable architectures and interactive 3D web experiences.' }
+    ];
+
+    function appendMsg(text, role) {
+        const div = document.createElement('div');
+        div.className = `ai-msg ${role}`;
+        div.textContent = text;
+        messages.appendChild(div);
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    toggleBtn.addEventListener('click', () => {
+        const active = widget.classList.toggle('active');
+        widget.setAttribute('aria-hidden', active ? 'false' : 'true');
+        if (active) setTimeout(() => input.focus(), 50);
+    });
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+            widget.classList.remove('active');
+            widget.setAttribute('aria-hidden', 'true');
+        });
+    }
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = input.value.trim();
+        if (!q) return;
+        appendMsg(q, 'user');
+        input.value = '';
+
+        const lower = q.toLowerCase();
+        const match = kb.find(item => item.keys.some(k => lower.includes(k)));
+        const reply = match
+            ? match.reply
+            : "I can answer questions about Naveen's skills, projects (Nexus, Nova, Sentient.js, Aegis), resume, or contact details!";
+        setTimeout(() => appendMsg(reply, 'bot'), 220);
+    });
+})();

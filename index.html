@@ -595,6 +595,27 @@
             </div>
         </div>
     </div>
+    <!-- AI Portfolio Assistant Widget -->
+    <button id="ai-chat-toggle" class="ai-chat-toggle magnetic" aria-label="Ask AI Assistant about Naveen" title="Ask AI Assistant">
+        <i class="fa-solid fa-robot"></i>
+    </button>
+    <div id="ai-chat-widget" class="ai-chat-widget glass-card" aria-hidden="true">
+        <div class="ai-chat-header">
+            <div style="display:flex;align-items:center;gap:8px;">
+                <i class="fa-solid fa-robot" style="color:#00f2fe;"></i>
+                <strong>Naveen AI Assistant</strong>
+            </div>
+            <button id="ai-chat-close" class="icon-btn" aria-label="Close AI Assistant"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="ai-chat-messages" class="ai-chat-messages">
+            <div class="ai-msg bot">Hi! Ask me about Naveen's skills, projects, experience, or how to contact him.</div>
+        </div>
+        <form id="ai-chat-form" class="ai-chat-form">
+            <input type="text" id="ai-chat-input" placeholder="Ask about skills, Nexus, contact..." autocomplete="off" required>
+            <button type="submit" class="btn-primary btn-sm" aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+    </div>
+
     <!-- Resume Preview Modal -->
     <div id="resume-modal" class="modal-overlay" aria-hidden="true">
         <div class="modal-content glass-card" style="width: min(900px, 94vw); height: 85vh; display: flex; flex-direction: column;">
