@@ -676,21 +676,68 @@ const feedback = document.getElementById('voice-feedback');
 const voiceGuide = document.getElementById('voice-guide');
 const recognitionProvider = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-if (voiceBtn && recognitionProvider) {
+if (voiceBtn && !recognitionProvider) {
+    voiceBtn.addEventListener('click', () => {
+        if (!feedback) return;
+        feedback.textContent = 'Voice control not supported in this browser.';
+        feedback.classList.add('active');
+        setTimeout(() => feedback.classList.remove('active'), 2500);
+    });
+} else if (voiceBtn && recognitionProvider) {
     const recognition = new recognitionProvider();
     recognition.continuous = false;
     recognition.interimResults = true;
     recognition.lang = 'en-US';
+    let hideTimer = null;
+
+    const clearHideTimer = () => {
+        if (hideTimer) {
+            clearTimeout(hideTimer);
+            hideTimer = null;
+        }
+    };
+
+    const scheduleHide = (delay = 1500) => {
+        clearHideTimer();
+        hideTimer = setTimeout(() => {
+            feedback?.classList.remove('active');
+            voiceGuide?.classList.remove('active');
+        }, delay);
+    };
 
     const commands = {
-        'about': ['about', 'who are you', 'profile', 'story', 'me', 'bio', 'personal', 'info'],
+        'home': ['go home', 'home section', 'top of page'],
+        'about': ['about', 'who are you', 'profile', 'story', 'bio', 'personal', 'info'],
+        'stats': ['stats', 'statistics', 'numbers', 'metrics'],
         'skills': ['skill', 'tech', 'arsenal', 'language', 'stack', 'tool', 'expertise', 'capabilities'],
-        'projects': ['project', 'work', 'innovation', 'app', 'portfolio', 'creation', 'demo', 'showcase'],
         'experience': ['experience', 'milestone', 'job', 'work history', 'intern', 'career', 'education'],
+        'projects': ['project', 'work', 'innovation', 'app', 'portfolio', 'creation', 'demo', 'showcase'],
+        'achievements': ['achievement', 'award', 'certificate', 'certification'],
+        'terminal': ['terminal', 'console', 'cli'],
         'contact': ['contact', 'message', 'reach out', 'email', 'connect', 'hire', 'talk', 'chat'],
         'resume': ['resume', 'cv', 'download', 'pdf', 'document'],
+        'dark': ['dark mode', 'dark theme'],
+        'light': ['light mode', 'light theme'],
+        'theme': ['toggle theme', 'switch theme', 'change theme'],
+        'scrollDown': ['scroll down', 'page down', 'move down'],
+        'scrollUp': ['scroll up', 'page up', 'move up'],
+        'scrollTop': ['scroll to top', 'back to top', 'go to top'],
+        'search': ['open search', 'command palette', 'search'],
+        'help': ['help', 'what can you say', 'commands'],
+        'stop': ['stop listening', 'cancel', 'close voice'],
         'matrix': ['matrix', 'hacker', 'system', 'green', 'breach', 'enter the matrix']
     };
+
+    function speakResponse(text) {
+        if (!('speechSynthesis' in window)) return;
+        const soundIcon = document.querySelector('#sound-toggle i');
+        if (soundIcon && soundIcon.classList.contains('fa-volume-xmark')) return;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1.05;
+        utterance.pitch = 1.0;
+        window.speechSynthesis.speak(utterance);
+    }
 
     voiceBtn.addEventListener('click', () => {
         if (voiceBtn.classList.contains('listening')) {
@@ -698,18 +745,21 @@ if (voiceBtn && recognitionProvider) {
         } else {
             try {
                 recognition.start();
-            } catch(e) {
+            } catch (e) {
                 console.warn("Recognition already started or error:", e);
             }
         }
     });
 
     recognition.onstart = () => {
+        clearHideTimer();
         voiceBtn.classList.add('listening');
-        feedback.textContent = 'Speak now...';
-        feedback.classList.add('active');
-        voiceGuide.classList.add('active');
-        if(typeof playHoverSound === 'function') playHoverSound();
+        if (feedback) {
+            feedback.textContent = 'Speak now...';
+            feedback.classList.add('active');
+        }
+        voiceGuide?.classList.add('active');
+        if (typeof playHoverSound === 'function') playHoverSound();
     };
 
     recognition.onresult = (event) => {
@@ -718,59 +768,219 @@ if (voiceBtn && recognitionProvider) {
             transcript += event.results[i][0].transcript;
         }
         transcript = transcript.toLowerCase().trim();
-        
-        feedback.textContent = transcript;
+
+        if (feedback) feedback.textContent = transcript;
 
         if (event.results[event.results.length - 1].isFinal) {
-            console.log("Final Command:", transcript);
+            const lastResult = event.results[event.results.length - 1][0];
+            if (typeof lastResult.confidence === 'number' && lastResult.confidence > 0 && lastResult.confidence < 0.35) {
+                if (feedback) feedback.textContent = "Didn't catch that. Try again.";
+                scheduleHide(1800);
+                return;
+            }
+
             let found = false;
 
-            for (const [key, aliases] of Object.entries(commands)) {
-                if (aliases.some(alias => transcript.includes(alias))) {
-                    executeVoiceAction(key);
-                    found = true;
-                    break;
+            // Dynamic project matching (e.g., "open construction", "show nexus")
+            const projectCards = Array.from(document.querySelectorAll('.project-card'));
+            const matchedProject = projectCards.find((card) => {
+                const title = card.querySelector('h3')?.textContent?.toLowerCase().trim();
+                return title && title.split(/\s+/).some((word) => word.length > 3 && transcript.includes(word));
+            });
+
+            if (matchedProject) {
+                const title = matchedProject.querySelector('h3')?.textContent?.trim() || 'project';
+                matchedProject.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                speakResponse(`Opening ${title}.`);
+                found = true;
+            } else {
+                for (const [key, aliases] of Object.entries(commands)) {
+                    if (aliases.some(alias => transcript.includes(alias))) {
+                        executeVoiceAction(key);
+                        found = true;
+                        break;
+                    }
                 }
             }
 
             if (!found) {
-                feedback.textContent = "Command not recognized.";
-                setTimeout(() => {
-                    feedback.classList.remove('active');
-                    voiceGuide.classList.remove('active');
-                }, 2000);
+                if (feedback) feedback.textContent = "Command not recognized.";
+                scheduleHide(2000);
             } else {
-                setTimeout(() => {
-                    feedback.classList.remove('active');
-                    voiceGuide.classList.remove('active');
-                }, 1500);
+                scheduleHide(1500);
             }
         }
     };
 
-    recognition.onerror = () => {
+    recognition.onerror = (event) => {
         voiceBtn.classList.remove('listening');
-        feedback.textContent = "Error: Check Microphone";
-        setTimeout(() => feedback.classList.remove('active'), 2000);
+        const errorMessages = {
+            'not-allowed': 'Microphone permission denied.',
+            'service-not-allowed': 'Microphone permission denied.',
+            'no-speech': 'No speech detected.',
+            'network': 'Network error. Check connection.',
+            'aborted': 'Listening stopped.'
+        };
+        if (feedback) {
+            feedback.textContent = errorMessages[event?.error] || 'Error: Check Microphone';
+            feedback.classList.add('active');
+        }
+        scheduleHide(2000);
     };
 
     recognition.onend = () => {
         voiceBtn.classList.remove('listening');
+        if (!hideTimer) {
+            scheduleHide(400);
+        }
+        if (wakeModeEnabled) {
+            setTimeout(startWakeListener, 300);
+        }
     };
 
+    // --- Wake-to-Activate ("Hey Naveen" / "Wake up") ---
+    const wakeBtn = document.getElementById('wake-btn');
+    const wakePhrases = ['hey naveen', 'ok naveen', 'hey portfolio', 'wake up'];
+    let wakeModeEnabled = false;
+    let wakeRecognition = null;
+
+    function startWakeListener() {
+        if (!wakeModeEnabled || voiceBtn.classList.contains('listening')) return;
+        if (!wakeRecognition) {
+            wakeRecognition = new recognitionProvider();
+            wakeRecognition.continuous = true;
+            wakeRecognition.interimResults = true;
+            wakeRecognition.lang = 'en-US';
+
+            wakeRecognition.onresult = (event) => {
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                transcript = transcript.toLowerCase().trim();
+                const matchedWake = wakePhrases.find((p) => transcript.includes(p));
+                if (!matchedWake) return;
+
+                wakeRecognition.stop();
+                const remainder = transcript.split(matchedWake).pop()?.trim() || '';
+                if (remainder.length > 2) {
+                    for (const [key, aliases] of Object.entries(commands)) {
+                        if (aliases.some((alias) => remainder.includes(alias))) {
+                            if (feedback) {
+                                feedback.textContent = remainder;
+                                feedback.classList.add('active');
+                            }
+                            executeVoiceAction(key);
+                            scheduleHide(1500);
+                            return;
+                        }
+                    }
+                }
+
+                speakResponse("Yes, I'm listening.");
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.warn('Wake trigger start error:', e);
+                }
+            };
+
+            wakeRecognition.onend = () => {
+                if (wakeModeEnabled && !voiceBtn.classList.contains('listening')) {
+                    setTimeout(startWakeListener, 400);
+                }
+            };
+        }
+        try {
+            wakeRecognition.start();
+        } catch (e) {
+            // Ignore if already started
+        }
+    }
+
+    if (wakeBtn) {
+        wakeBtn.addEventListener('click', () => {
+            wakeModeEnabled = !wakeModeEnabled;
+            wakeBtn.classList.toggle('listening', wakeModeEnabled);
+            if (wakeModeEnabled) {
+                if (feedback) {
+                    feedback.textContent = 'Wake mode ON: Say "Hey Naveen"';
+                    feedback.classList.add('active');
+                }
+                scheduleHide(2500);
+                startWakeListener();
+            } else {
+                wakeRecognition?.stop();
+                if (feedback) {
+                    feedback.textContent = 'Wake mode OFF';
+                    feedback.classList.add('active');
+                }
+                scheduleHide(1500);
+            }
+        });
+    }
+
     function executeVoiceAction(action) {
-        if(typeof playHoverSound === 'function') playHoverSound();
-        
+        if (typeof playHoverSound === 'function') playHoverSound();
+
         const scrollOptions = { behavior: 'smooth' };
-        
-        switch(action) {
-            case 'about': document.getElementById('about').scrollIntoView(scrollOptions); break;
-            case 'skills': document.getElementById('skills').scrollIntoView(scrollOptions); break;
-            case 'projects': document.getElementById('projects').scrollIntoView(scrollOptions); break;
-            case 'experience': document.getElementById('experience').scrollIntoView(scrollOptions); break;
-            case 'contact': document.getElementById('contact').scrollIntoView(scrollOptions); break;
-            case 'resume': document.querySelector('.resume-btn').click(); break;
-            case 'matrix': activateMatrixMode(); break;
+        const scrollTo = (id, msg) => {
+            document.getElementById(id)?.scrollIntoView(scrollOptions);
+            if (msg) speakResponse(msg);
+        };
+
+        switch (action) {
+            case 'home': scrollTo('home', 'Going to home.'); break;
+            case 'about': scrollTo('about', 'Opening about section.'); break;
+            case 'stats': scrollTo('stats', 'Showing stats.'); break;
+            case 'skills': scrollTo('skills', 'Showing skills.'); break;
+            case 'experience': scrollTo('experience', 'Showing experience.'); break;
+            case 'projects': scrollTo('projects', 'Showing projects.'); break;
+            case 'achievements': scrollTo('achievements', 'Showing achievements.'); break;
+            case 'terminal': scrollTo('terminal-section', 'Opening terminal.'); break;
+            case 'contact': scrollTo('contact', 'Opening contact section.'); break;
+            case 'resume':
+                document.querySelector('.resume-btn')?.click();
+                speakResponse('Downloading resume.');
+                break;
+            case 'dark':
+                if (document.body.classList.contains('light-theme')) document.getElementById('theme-toggle')?.click();
+                speakResponse('Dark mode enabled.');
+                break;
+            case 'light':
+                if (!document.body.classList.contains('light-theme')) document.getElementById('theme-toggle')?.click();
+                speakResponse('Light mode enabled.');
+                break;
+            case 'theme':
+                document.getElementById('theme-toggle')?.click();
+                speakResponse('Theme toggled.');
+                break;
+            case 'scrollDown':
+                window.scrollBy({ top: window.innerHeight * 0.75, behavior: 'smooth' });
+                break;
+            case 'scrollUp':
+                window.scrollBy({ top: -window.innerHeight * 0.75, behavior: 'smooth' });
+                break;
+            case 'scrollTop':
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                speakResponse('Scrolling to top.');
+                break;
+            case 'search':
+                document.getElementById('cmd-palette-trigger')?.click();
+                speakResponse('Opening command palette.');
+                break;
+            case 'help':
+                voiceGuide?.classList.add('active');
+                speakResponse('You can say: show skills, see projects, dark mode, scroll down, or open search.');
+                break;
+            case 'stop':
+                recognition.stop();
+                speakResponse('Voice control stopped.');
+                break;
+            case 'matrix':
+                activateMatrixMode();
+                speakResponse('Matrix mode activated.');
+                break;
         }
     }
 }
@@ -824,15 +1034,36 @@ if (filterBtns.length && projectCards.length) {
     const list = document.getElementById('cmd-palette-list');
     if (!overlay || !input || !list) return;
 
+    const scrollToSection = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+
+    const projectActions = Array.from(document.querySelectorAll('.project-card')).map((card) => {
+        const title = card.querySelector('h3')?.textContent?.trim() || 'Project';
+        return {
+            category: 'Projects',
+            label: title,
+            hint: 'Jump to Project',
+            icon: 'fa-diagram-project',
+            run: () => card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        };
+    });
+
     const actions = [
-        { label: 'Go to About', hint: 'Section', icon: 'fa-user', run: () => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' }) },
-        { label: 'Go to Skills', hint: 'Section', icon: 'fa-code', run: () => document.getElementById('skills')?.scrollIntoView({ behavior: 'smooth' }) },
-        { label: 'Go to Projects', hint: 'Section', icon: 'fa-rocket', run: () => document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' }) },
-        { label: 'Go to Experience', hint: 'Section', icon: 'fa-briefcase', run: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }) },
-        { label: 'Go to Contact', hint: 'Section', icon: 'fa-envelope', run: () => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) },
-        { label: 'Toggle Dark / Light Theme', hint: 'Theme', icon: 'fa-circle-half-stroke', run: () => document.getElementById('theme-toggle')?.click() },
-        { label: 'Download Resume', hint: 'PDF', icon: 'fa-file-pdf', run: () => document.querySelector('.resume-btn')?.click() },
-        { label: 'Activate Matrix Mode', hint: 'Easter Egg', icon: 'fa-terminal', run: () => activateMatrixMode() }
+        { category: 'Navigation', label: 'Go to Home', hint: 'Section', icon: 'fa-house', run: () => scrollToSection('home') },
+        { category: 'Navigation', label: 'Go to About', hint: 'Section', icon: 'fa-user', run: () => scrollToSection('about') },
+        { category: 'Navigation', label: 'Go to Stats', hint: 'Section', icon: 'fa-chart-line', run: () => scrollToSection('stats') },
+        { category: 'Navigation', label: 'Go to Skills', hint: 'Section', icon: 'fa-code', run: () => scrollToSection('skills') },
+        { category: 'Navigation', label: 'Go to Experience', hint: 'Section', icon: 'fa-briefcase', run: () => scrollToSection('experience') },
+        { category: 'Navigation', label: 'Go to Projects', hint: 'Section', icon: 'fa-rocket', run: () => scrollToSection('projects') },
+        { category: 'Navigation', label: 'Go to Achievements', hint: 'Section', icon: 'fa-trophy', run: () => scrollToSection('achievements') },
+        { category: 'Navigation', label: 'Go to Terminal', hint: 'Section', icon: 'fa-terminal', run: () => scrollToSection('terminal-section') },
+        { category: 'Navigation', label: 'Go to Contact', hint: 'Section', icon: 'fa-envelope', run: () => scrollToSection('contact') },
+        ...projectActions,
+        { category: 'Actions', label: 'Toggle Dark / Light Theme', hint: 'Theme', icon: 'fa-circle-half-stroke', run: () => document.getElementById('theme-toggle')?.click() },
+        { category: 'Actions', label: 'Toggle UI Sound Effects', hint: 'Audio', icon: 'fa-volume-high', run: () => document.getElementById('sound-toggle')?.click() },
+        { category: 'Actions', label: 'Download Resume', hint: 'PDF', icon: 'fa-file-pdf', run: () => document.querySelector('.resume-btn')?.click() },
+        { category: 'Actions', label: 'Copy Portfolio URL', hint: 'Clipboard', icon: 'fa-link', run: () => navigator.clipboard?.writeText(window.location.href) },
+        { category: 'Actions', label: 'Scroll to Top', hint: 'Page', icon: 'fa-arrow-up', run: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+        { category: 'Easter Eggs', label: 'Activate Matrix Mode', hint: 'FX', icon: 'fa-terminal', run: () => activateMatrixMode() }
     ];
 
     let selectedIndex = 0;
@@ -840,13 +1071,35 @@ if (filterBtns.length && projectCards.length) {
 
     function renderList(query = '') {
         const q = query.trim().toLowerCase();
-        filtered = actions.filter(a => a.label.toLowerCase().includes(q) || a.hint.toLowerCase().includes(q));
+        filtered = actions.filter(a =>
+            a.label.toLowerCase().includes(q) ||
+            a.hint.toLowerCase().includes(q) ||
+            a.category.toLowerCase().includes(q)
+        );
         selectedIndex = 0;
         list.innerHTML = '';
 
+        if (!filtered.length) {
+            const empty = document.createElement('li');
+            empty.className = 'cmd-palette-empty';
+            empty.textContent = `No commands matching "${query.trim()}"`;
+            list.appendChild(empty);
+            return;
+        }
+
+        let lastCategory = '';
         filtered.forEach((item, idx) => {
+            if (item.category !== lastCategory) {
+                lastCategory = item.category;
+                const cat = document.createElement('li');
+                cat.className = 'cmd-palette-category';
+                cat.textContent = lastCategory;
+                list.appendChild(cat);
+            }
+
             const li = document.createElement('li');
             li.className = 'cmd-palette-item' + (idx === selectedIndex ? ' selected' : '');
+            li.setAttribute('role', 'option');
 
             const left = document.createElement('div');
             left.className = 'cmd-palette-item-left';

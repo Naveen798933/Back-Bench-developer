@@ -26,6 +26,18 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
     event.respondWith(
-        caches.match(event.request).then((cached) => cached || fetch(event.request))
+        caches.open(CACHE_NAME).then((cache) =>
+            cache.match(event.request).then((cached) => {
+                const networkFetch = fetch(event.request)
+                    .then((response) => {
+                        if (response && response.ok && event.request.url.startsWith(self.location.origin)) {
+                            cache.put(event.request, response.clone());
+                        }
+                        return response;
+                    })
+                    .catch(() => cached);
+                return cached || networkFetch;
+            })
+        )
     );
 });

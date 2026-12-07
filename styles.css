@@ -1086,6 +1086,10 @@ h1, h2, h3, h4, h5, h6 {
 .tall { grid-row: span 2; }
 .wide { grid-column: span 2; }
 
+section[id] {
+    scroll-margin-top: 84px;
+}
+
 @media (max-width: 768px) {
     .wide { grid-column: span 1; }
 }
@@ -1459,6 +1463,10 @@ footer {
     .timeline-content::after { display: none; }
 }
 
+section[id] {
+    scroll-margin-top: 84px;
+}
+
 @media (max-width: 768px) {
     .nav-links, .nav-actions { display: none; }
     .hamburger { display: flex; }
@@ -1591,6 +1599,45 @@ footer {
     opacity: 0.65;
 }
 
+.cmd-palette-category {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--neon-blue);
+    opacity: 0.85;
+    padding: 10px 14px 4px;
+    user-select: none;
+}
+
+.cmd-palette-empty {
+    padding: 24px 14px;
+    text-align: center;
+    opacity: 0.65;
+    font-size: 0.9rem;
+}
+
+.cmd-palette-footer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--glass-border);
+    font-size: 0.75rem;
+    opacity: 0.7;
+}
+
+.cmd-palette-footer kbd {
+    display: inline-block;
+    padding: 2px 5px;
+    margin-right: 3px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--glass-border);
+    font-family: inherit;
+    font-size: 0.7rem;
+}
+
 /* =========================================================================
    Accessibility: Reduced Motion
    ========================================================================= */
@@ -1645,9 +1692,39 @@ footer {
     box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35), 0 0 24px rgba(0, 242, 254, 0.12);
 }
 
+section[id] {
+    scroll-margin-top: 84px;
+}
+
 @media (max-width: 768px) {
+    html, body {
+        overflow-x: hidden;
+    }
     .cmd-trigger-btn span {
         display: none;
+    }
+    .cmd-palette {
+        width: 94vw;
+        max-height: 75vh;
+    }
+    .cmd-palette-footer {
+        display: none;
+    }
+    .btn-primary,
+    .btn-secondary,
+    .icon-btn {
+        min-height: 44px;
+        min-width: 44px;
+    }
+    .floating-actions {
+        right: 14px;
+        bottom: 14px;
+        gap: 10px;
+    }
+    #voice-guide,
+    #voice-feedback {
+        right: 0;
+        max-width: calc(100vw - 28px);
     }
 }
 
