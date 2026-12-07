@@ -693,6 +693,7 @@ if (voiceBtn && !recognitionProvider) {
     const wakePhrases = ['hey naveen', 'ok naveen', 'hey portfolio', 'wake up'];
     let wakeModeEnabled = true;
     let isAwake = false;
+    let isRecognizing = false;
     let hideTimer = null;
     let awakeTimer = null;
 
@@ -729,6 +730,7 @@ if (voiceBtn && !recognitionProvider) {
     };
 
     const startRecognitionSafe = () => {
+        if (isRecognizing) return;
         try {
             recognition.start();
         } catch (e) {
@@ -787,6 +789,7 @@ if (voiceBtn && !recognitionProvider) {
     });
 
     recognition.onstart = () => {
+        isRecognizing = true;
         if (isAwake) {
             clearHideTimer();
             if (feedback) {
@@ -874,22 +877,40 @@ if (voiceBtn && !recognitionProvider) {
     };
 
     recognition.onerror = (event) => {
-        voiceBtn.classList.remove('listening');
+        isRecognizing = false;
+        const err = event?.error;
+
+        if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture') {
+            wakeModeEnabled = false;
+            wakeBtn?.classList.remove('listening');
+            setAwakeState(false);
+            if (feedback) {
+                feedback.textContent = err === 'audio-capture' ? 'No microphone found.' : 'Microphone permission denied.';
+                feedback.classList.add('active');
+            }
+            scheduleHide(2500);
+            return;
+        }
+
+        if (!isAwake && (err === 'no-speech' || err === 'aborted')) {
+            return;
+        }
+
+        setAwakeState(false);
         const errorMessages = {
-            'not-allowed': 'Microphone permission denied.',
-            'service-not-allowed': 'Microphone permission denied.',
             'no-speech': 'No speech detected.',
             'network': 'Network error. Check connection.',
             'aborted': 'Listening stopped.'
         };
         if (feedback) {
-            feedback.textContent = errorMessages[event?.error] || 'Error: Check Microphone';
+            feedback.textContent = errorMessages[err] || 'Error: Check Microphone';
             feedback.classList.add('active');
         }
         scheduleHide(2000);
     };
 
     recognition.onend = () => {
+        isRecognizing = false;
         if (wakeModeEnabled || isAwake) {
             setTimeout(startRecognitionSafe, 300);
         }
