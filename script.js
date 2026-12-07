@@ -841,8 +841,13 @@ if (voiceBtn && !recognitionProvider) {
     // --- Wake-to-Activate ("Hey Naveen" / "Wake up") ---
     const wakeBtn = document.getElementById('wake-btn');
     const wakePhrases = ['hey naveen', 'ok naveen', 'hey portfolio', 'wake up'];
-    let wakeModeEnabled = false;
+    let wakeModeEnabled = true;
     let wakeRecognition = null;
+    let pendingWakeTrigger = false;
+
+    if (wakeBtn) {
+        wakeBtn.classList.add('listening');
+    }
 
     function startWakeListener() {
         if (!wakeModeEnabled || voiceBtn.classList.contains('listening')) return;
@@ -861,11 +866,11 @@ if (voiceBtn && !recognitionProvider) {
                 const matchedWake = wakePhrases.find((p) => transcript.includes(p));
                 if (!matchedWake) return;
 
-                wakeRecognition.stop();
                 const remainder = transcript.split(matchedWake).pop()?.trim() || '';
                 if (remainder.length > 2) {
                     for (const [key, aliases] of Object.entries(commands)) {
                         if (aliases.some((alias) => remainder.includes(alias))) {
+                            wakeRecognition.stop();
                             if (feedback) {
                                 feedback.textContent = remainder;
                                 feedback.classList.add('active');
@@ -877,15 +882,28 @@ if (voiceBtn && !recognitionProvider) {
                     }
                 }
 
-                speakResponse("Yes, I'm listening.");
-                try {
-                    recognition.start();
-                } catch (e) {
-                    console.warn('Wake trigger start error:', e);
+                pendingWakeTrigger = true;
+                wakeRecognition.stop();
+            };
+
+            wakeRecognition.onerror = (e) => {
+                if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+                    wakeModeEnabled = false;
+                    wakeBtn?.classList.remove('listening');
                 }
             };
 
             wakeRecognition.onend = () => {
+                if (pendingWakeTrigger) {
+                    pendingWakeTrigger = false;
+                    speakResponse("Yes, I'm listening.");
+                    try {
+                        recognition.start();
+                    } catch (e) {
+                        console.warn('Wake trigger start error:', e);
+                    }
+                    return;
+                }
                 if (wakeModeEnabled && !voiceBtn.classList.contains('listening')) {
                     setTimeout(startWakeListener, 400);
                 }
@@ -897,6 +915,18 @@ if (voiceBtn && !recognitionProvider) {
             // Ignore if already started
         }
     }
+
+    // Attempt auto-start on load, and retry on first user interaction if blocked by browser policy
+    startWakeListener();
+    const unlockWakeOnGesture = () => {
+        if (wakeModeEnabled && !voiceBtn.classList.contains('listening')) {
+            startWakeListener();
+        }
+        document.removeEventListener('click', unlockWakeOnGesture);
+        document.removeEventListener('keydown', unlockWakeOnGesture);
+    };
+    document.addEventListener('click', unlockWakeOnGesture, { once: true });
+    document.addEventListener('keydown', unlockWakeOnGesture, { once: true });
 
     if (wakeBtn) {
         wakeBtn.addEventListener('click', () => {
