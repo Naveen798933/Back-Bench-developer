@@ -690,10 +690,11 @@ if (voiceBtn && !recognitionProvider) {
     recognition.lang = 'en-US';
 
     const wakeBtn = document.getElementById('wake-btn');
-    const wakePhrases = ['hey naveen', 'ok naveen', 'hey portfolio', 'wake up'];
+    const wakePhrases = ['hey naveen', 'hey navin', 'hey naven', 'hey maven', 'ok naveen', 'hey portfolio', 'wake up'];
     let wakeModeEnabled = true;
     let isAwake = false;
     let isRecognizing = false;
+    let lastWakeTime = 0;
     let hideTimer = null;
     let awakeTimer = null;
 
@@ -809,6 +810,25 @@ if (voiceBtn && !recognitionProvider) {
         transcript = transcript.toLowerCase().trim();
 
         if (feedback && isAwake) feedback.textContent = transcript;
+
+        // Instant wake-word detection on interim OR final results
+        if (!isAwake && wakeModeEnabled && Date.now() - lastWakeTime > 2000) {
+            const matchedWake = wakePhrases.find((p) => transcript.includes(p));
+            if (matchedWake) {
+                lastWakeTime = Date.now();
+                const remainder = transcript.split(matchedWake).pop()?.trim() || '';
+                if (!event.results[event.results.length - 1].isFinal || remainder.length <= 2) {
+                    setAwakeState(true);
+                    if (feedback) {
+                        feedback.textContent = 'Listening...';
+                        feedback.classList.add('active');
+                    }
+                    voiceGuide?.classList.add('active');
+                    speakResponse("Yes, I'm listening.");
+                    return;
+                }
+            }
+        }
 
         if (event.results[event.results.length - 1].isFinal) {
             const lastResult = event.results[event.results.length - 1][0];
