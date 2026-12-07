@@ -818,6 +818,9 @@ window.addEventListener('load', initSkillGlobe);
             } else if (state === STATES.SPEAKING) {
                 setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
             }
+            if (wakeModeEnabled && !isRecognizing && state !== STATES.DISABLED && state !== STATES.ERROR && state !== STATES.SUSPENDED) {
+                startRecognitionSafe();
+            }
         };
         utterance.onend = finishSpeak;
         utterance.onerror = finishSpeak;
@@ -980,6 +983,11 @@ window.addEventListener('load', initSkillGlobe);
     recognition.onend = () => {
         isRecognizing = false;
         if (!wakeModeEnabled || state === STATES.DISABLED || state === STATES.ERROR || state === STATES.SUSPENDED) return;
+        if (state === STATES.STANDBY) {
+            // Normal browser silence timeout in standby: resume cleanly without burning retries
+            retryTimer = setTimeout(startRecognitionSafe, 350);
+            return;
+        }
         if (retryCount >= MAX_RETRIES) {
             setState(STATES.ERROR, 'Voice recognition paused. Click mic to retry.');
             scheduleHide(3000);
