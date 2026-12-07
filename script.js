@@ -951,6 +951,14 @@ window.addEventListener('load', initSkillGlobe);
 
         const ok = matchAndRun(transcript);
         if (!ok) {
+            const aiReply = typeof window.askPortfolioAI === 'function' ? window.askPortfolioAI(transcript) : null;
+            if (aiReply) {
+                console.debug('[Voice] Routed to AI Chatbot:', transcript);
+                if (feedback) feedback.textContent = aiReply;
+                speakResponse(aiReply, false);
+                scheduleHide(4000);
+                return;
+            }
             if (feedback) feedback.textContent = 'Command not recognized.';
             setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
             scheduleHide(2000);
@@ -1541,6 +1549,7 @@ if (
         }
         return best || 'I\'m not sure about that specific detail, but you can ask about Naveen\'s skills, projects (Nexus, Nova, Sentient.js, Aegis), experience, resume, or contact info!';
     }
+    window.askPortfolioAI = findBestReply;
 
     function appendMsg(text, role) {
         const div = document.createElement('div');
