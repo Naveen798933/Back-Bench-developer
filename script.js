@@ -685,10 +685,18 @@ if (voiceBtn && !recognitionProvider) {
     });
 } else if (voiceBtn && recognitionProvider) {
     const recognition = new recognitionProvider();
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = 'en-US';
+
+    const wakeBtn = document.getElementById('wake-btn');
+    const wakePhrases = ['hey naveen', 'ok naveen', 'hey portfolio', 'wake up'];
+    let wakeModeEnabled = true;
+    let isAwake = false;
     let hideTimer = null;
+    let awakeTimer = null;
+
+    if (wakeBtn) wakeBtn.classList.add('listening');
 
     const clearHideTimer = () => {
         if (hideTimer) {
@@ -703,6 +711,29 @@ if (voiceBtn && !recognitionProvider) {
             feedback?.classList.remove('active');
             voiceGuide?.classList.remove('active');
         }, delay);
+    };
+
+    const setAwakeState = (awake) => {
+        isAwake = awake;
+        voiceBtn.classList.toggle('listening', awake);
+        if (awakeTimer) {
+            clearTimeout(awakeTimer);
+            awakeTimer = null;
+        }
+        if (awake) {
+            awakeTimer = setTimeout(() => {
+                setAwakeState(false);
+                scheduleHide(400);
+            }, 6000);
+        }
+    };
+
+    const startRecognitionSafe = () => {
+        try {
+            recognition.start();
+        } catch (e) {
+            // Ignore if already started
+        }
     };
 
     const commands = {
@@ -740,26 +771,31 @@ if (voiceBtn && !recognitionProvider) {
     }
 
     voiceBtn.addEventListener('click', () => {
-        if (voiceBtn.classList.contains('listening')) {
-            recognition.stop();
+        if (isAwake) {
+            setAwakeState(false);
+            if (!wakeModeEnabled) recognition.stop();
         } else {
-            try {
-                recognition.start();
-            } catch (e) {
-                console.warn("Recognition already started or error:", e);
+            setAwakeState(true);
+            clearHideTimer();
+            if (feedback) {
+                feedback.textContent = 'Speak now...';
+                feedback.classList.add('active');
             }
+            voiceGuide?.classList.add('active');
+            startRecognitionSafe();
         }
     });
 
     recognition.onstart = () => {
-        clearHideTimer();
-        voiceBtn.classList.add('listening');
-        if (feedback) {
-            feedback.textContent = 'Speak now...';
-            feedback.classList.add('active');
+        if (isAwake) {
+            clearHideTimer();
+            if (feedback) {
+                feedback.textContent = 'Speak now...';
+                feedback.classList.add('active');
+            }
+            voiceGuide?.classList.add('active');
+            if (typeof playHoverSound === 'function') playHoverSound();
         }
-        voiceGuide?.classList.add('active');
-        if (typeof playHoverSound === 'function') playHoverSound();
     };
 
     recognition.onresult = (event) => {
@@ -769,15 +805,39 @@ if (voiceBtn && !recognitionProvider) {
         }
         transcript = transcript.toLowerCase().trim();
 
-        if (feedback) feedback.textContent = transcript;
+        if (feedback && isAwake) feedback.textContent = transcript;
 
         if (event.results[event.results.length - 1].isFinal) {
             const lastResult = event.results[event.results.length - 1][0];
             if (typeof lastResult.confidence === 'number' && lastResult.confidence > 0 && lastResult.confidence < 0.35) {
-                if (feedback) feedback.textContent = "Didn't catch that. Try again.";
-                scheduleHide(1800);
+                if (isAwake) {
+                    if (feedback) feedback.textContent = "Didn't catch that. Try again.";
+                    scheduleHide(1800);
+                }
                 return;
             }
+
+            // Check for wake phrase if not already awake
+            if (!isAwake && wakeModeEnabled) {
+                const matchedWake = wakePhrases.find((p) => transcript.includes(p));
+                if (!matchedWake) return;
+
+                const remainder = transcript.split(matchedWake).pop()?.trim() || '';
+                if (remainder.length > 2) {
+                    transcript = remainder;
+                } else {
+                    setAwakeState(true);
+                    if (feedback) {
+                        feedback.textContent = 'Listening...';
+                        feedback.classList.add('active');
+                    }
+                    voiceGuide?.classList.add('active');
+                    speakResponse("Yes, I'm listening.");
+                    return;
+                }
+            }
+
+            if (!isAwake && !wakeModeEnabled) return;
 
             let found = false;
 
@@ -803,6 +863,7 @@ if (voiceBtn && !recognitionProvider) {
                 }
             }
 
+            setAwakeState(false);
             if (!found) {
                 if (feedback) feedback.textContent = "Command not recognized.";
                 scheduleHide(2000);
@@ -829,101 +890,15 @@ if (voiceBtn && !recognitionProvider) {
     };
 
     recognition.onend = () => {
-        voiceBtn.classList.remove('listening');
-        if (!hideTimer) {
-            scheduleHide(400);
-        }
-        if (wakeModeEnabled) {
-            setTimeout(startWakeListener, 300);
+        if (wakeModeEnabled || isAwake) {
+            setTimeout(startRecognitionSafe, 300);
         }
     };
 
-    // --- Wake-to-Activate ("Hey Naveen" / "Wake up") ---
-    const wakeBtn = document.getElementById('wake-btn');
-    const wakePhrases = ['hey naveen', 'ok naveen', 'hey portfolio', 'wake up'];
-    let wakeModeEnabled = true;
-    let wakeRecognition = null;
-    let pendingWakeTrigger = false;
-
-    if (wakeBtn) {
-        wakeBtn.classList.add('listening');
-    }
-
-    function startWakeListener() {
-        if (!wakeModeEnabled || voiceBtn.classList.contains('listening')) return;
-        if (!wakeRecognition) {
-            wakeRecognition = new recognitionProvider();
-            wakeRecognition.continuous = true;
-            wakeRecognition.interimResults = true;
-            wakeRecognition.lang = 'en-US';
-
-            wakeRecognition.onresult = (event) => {
-                let transcript = '';
-                for (let i = event.resultIndex; i < event.results.length; i++) {
-                    transcript += event.results[i][0].transcript;
-                }
-                transcript = transcript.toLowerCase().trim();
-                const matchedWake = wakePhrases.find((p) => transcript.includes(p));
-                if (!matchedWake) return;
-
-                const remainder = transcript.split(matchedWake).pop()?.trim() || '';
-                if (remainder.length > 2) {
-                    for (const [key, aliases] of Object.entries(commands)) {
-                        if (aliases.some((alias) => remainder.includes(alias))) {
-                            wakeRecognition.stop();
-                            if (feedback) {
-                                feedback.textContent = remainder;
-                                feedback.classList.add('active');
-                            }
-                            executeVoiceAction(key);
-                            scheduleHide(1500);
-                            return;
-                        }
-                    }
-                }
-
-                pendingWakeTrigger = true;
-                wakeRecognition.stop();
-            };
-
-            wakeRecognition.onerror = (e) => {
-                if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
-                    wakeModeEnabled = false;
-                    wakeBtn?.classList.remove('listening');
-                }
-            };
-
-            wakeRecognition.onend = () => {
-                if (pendingWakeTrigger) {
-                    pendingWakeTrigger = false;
-                    speakResponse("Yes, I'm listening.");
-                    try {
-                        recognition.start();
-                    } catch (e) {
-                        console.warn('Wake trigger start error:', e);
-                    }
-                    return;
-                }
-                if (wakeModeEnabled && !voiceBtn.classList.contains('listening')) {
-                    setTimeout(startWakeListener, 400);
-                }
-            };
-        }
-        try {
-            wakeRecognition.start();
-        } catch (e) {
-            // Ignore if already started
-        }
-    }
-
     // Attempt auto-start on load, and retry on first user interaction if blocked by browser policy
-    startWakeListener();
+    startRecognitionSafe();
     const unlockWakeOnGesture = () => {
-        if (wakeModeEnabled && !voiceBtn.classList.contains('listening')) {
-            startWakeListener();
-        }
-        document.removeEventListener('click', unlockWakeOnGesture);
-        document.removeEventListener('keydown', unlockWakeOnGesture);
+        if (wakeModeEnabled) startRecognitionSafe();
     };
     document.addEventListener('click', unlockWakeOnGesture, { once: true });
     document.addEventListener('keydown', unlockWakeOnGesture, { once: true });
@@ -938,9 +913,10 @@ if (voiceBtn && !recognitionProvider) {
                     feedback.classList.add('active');
                 }
                 scheduleHide(2500);
-                startWakeListener();
+                startRecognitionSafe();
             } else {
-                wakeRecognition?.stop();
+                setAwakeState(false);
+                recognition.stop();
                 if (feedback) {
                     feedback.textContent = 'Wake mode OFF';
                     feedback.classList.add('active');
