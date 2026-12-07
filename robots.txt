@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://naveen798933.github.io/Back-Bench-developer/sitemap.xml

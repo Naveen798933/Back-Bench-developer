@@ -273,24 +273,33 @@ const initThreeJS = () => {
         mouseY = event.clientY / window.innerHeight - 0.5;
     });
 
-    // Animation Loop
+    // Animation Loop (visibility-aware & reduced-motion friendly)
     const clock = new THREE.Clock();
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let rafId = null;
 
     const animate = () => {
+        if (document.hidden) {
+            rafId = null;
+            return;
+        }
         const elapsedTime = clock.getElapsedTime();
-        requestAnimationFrame(animate);
-        
-        // Gentle auto rotation
-        particlesMesh.rotation.y = elapsedTime * 0.05;
-        particlesMesh.rotation.x = elapsedTime * 0.02;
-
-        // Subtle mouse parallax effect
-        particlesMesh.position.x += (mouseX * 5 - particlesMesh.position.x) * 0.05;
-        particlesMesh.position.y += (-mouseY * 5 - particlesMesh.position.y) * 0.05;
-        
+        if (!reduceMotion) {
+            rafId = requestAnimationFrame(animate);
+            particlesMesh.rotation.y = elapsedTime * 0.05;
+            particlesMesh.rotation.x = elapsedTime * 0.02;
+            particlesMesh.position.x += (mouseX * 5 - particlesMesh.position.x) * 0.05;
+            particlesMesh.position.y += (-mouseY * 5 - particlesMesh.position.y) * 0.05;
+        }
         renderer.render(scene, camera);
     };
-    
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !reduceMotion && rafId === null) {
+            animate();
+        }
+    });
+
     animate();
 
     // Resize Handler
@@ -860,7 +869,12 @@ window.addEventListener('load', initSkillGlobe);
             return true;
         }
 
-        const matchedCmd = COMMAND_REGISTRY.find((c) => c.aliases.some((a) => transcript.includes(a)));
+        const hasAliasMatch = (text, alias) => {
+            const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return new RegExp(`\\b${escaped}\\b`, 'i').test(text);
+        };
+
+        const matchedCmd = COMMAND_REGISTRY.find((c) => c.aliases.some((a) => hasAliasMatch(transcript, a)));
         if (matchedCmd) {
             executeCommand(matchedCmd);
             return true;
@@ -1122,6 +1136,7 @@ if (filterBtns.length && projectCards.length) {
 
     let selectedIndex = 0;
     let filtered = actions;
+    let previousFocus = null;
 
     function renderList(query = '') {
         const q = query.trim().toLowerCase();
@@ -1179,6 +1194,7 @@ if (filterBtns.length && projectCards.length) {
     }
 
     function openPalette() {
+        previousFocus = document.activeElement;
         overlay.classList.add('active');
         overlay.setAttribute('aria-hidden', 'false');
         input.value = '';
@@ -1189,6 +1205,7 @@ if (filterBtns.length && projectCards.length) {
     function closePalette() {
         overlay.classList.remove('active');
         overlay.setAttribute('aria-hidden', 'true');
+        previousFocus?.focus?.();
     }
 
     document.addEventListener('keydown', (e) => {
@@ -1447,6 +1464,7 @@ if (
     ];
 
     let trainedModel = null;
+    let lastTopic = '';
     fetch('./chatbot_model.json')
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => { trainedModel = data; })
@@ -1454,7 +1472,10 @@ if (
 
     function predictWithModel(query) {
         if (!trainedModel || !trainedModel.idf || !trainedModel.intents) return null;
-        const tokens = (query.toLowerCase().match(/[a-z0-9]+/g) || []);
+        const q = (query.toLowerCase().includes('more') || query.toLowerCase().includes('it')) && lastTopic
+            ? `${query} ${lastTopic}`
+            : query;
+        const tokens = (q.toLowerCase().match(/[a-z0-9]+/g) || []);
         if (!tokens.length) return null;
 
         const tf = {};
@@ -1472,6 +1493,7 @@ if (
         if (!norm) return null;
 
         let bestReply = null;
+        let bestIntent = '';
         let bestScore = 0;
         for (const item of trainedModel.intents) {
             let dot = 0;
@@ -1481,9 +1503,14 @@ if (
             if (dot > bestScore) {
                 bestScore = dot;
                 bestReply = item.response;
+                bestIntent = item.intent;
             }
         }
-        return bestScore >= 0.12 ? bestReply : null;
+        if (bestScore >= 0.12) {
+            lastTopic = bestIntent.replace(/_/g, ' ');
+            return bestReply;
+        }
+        return null;
     }
 
     function findBestReply(query) {

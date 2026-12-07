@@ -40,6 +40,21 @@
     /* Fonts */
     --font-heading: 'Outfit', sans-serif;
     --font-body: 'Inter', sans-serif;
+
+    /* Editorial Type & Spacing Tokens (Phase 3) */
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.5rem;
+    --space-section: clamp(4rem, 8vw, 7rem);
+    --radius-card: 16px;
+    --focus-ring: 2px solid var(--neon-blue);
+}
+
+:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 3px;
 }
 
 /* Light Theme Overrides */
@@ -1718,7 +1733,7 @@ section[id] {
     }
     .floating-actions {
         right: 14px;
-        bottom: 14px;
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
         gap: 10px;
     }
     #voice-guide,
