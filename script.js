@@ -858,6 +858,16 @@ if (voiceBtn && !recognitionProvider) {
                 return;
             }
 
+            // If final transcript is just the wake phrase itself, keep listening for the actual command
+            const matchedWakeFinal = wakePhrases.find((p) => transcript.includes(p));
+            if (matchedWakeFinal) {
+                const remainderFinal = transcript.split(matchedWakeFinal).pop()?.trim() || '';
+                if (remainderFinal.length <= 2) {
+                    return;
+                }
+                transcript = remainderFinal;
+            }
+
             // Check for wake phrase if not already awake
             if (!isAwake && wakeModeEnabled) {
                 const matchedWake = wakePhrases.find((p) => transcript.includes(p));
