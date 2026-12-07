@@ -963,7 +963,11 @@ if (voiceBtn && !recognitionProvider) {
     document.addEventListener('keydown', unlockWakeOnGesture, { once: true });
 
     if (wakeBtn) {
-        wakeBtn.addEventListener('click', () => {
+        wakeBtn.addEventListener('click', async () => {
+            if (!wakeModeEnabled) {
+                const allowed = await requestMicPermission();
+                if (!allowed) return;
+            }
             wakeModeEnabled = !wakeModeEnabled;
             wakeBtn.classList.toggle('listening', wakeModeEnabled);
             if (wakeModeEnabled) {
