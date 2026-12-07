@@ -730,6 +730,22 @@ if (voiceBtn && !recognitionProvider) {
         }
     };
 
+    const requestMicPermission = async () => {
+        if (!navigator.mediaDevices?.getUserMedia) return true;
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream.getTracks().forEach((t) => t.stop());
+            return true;
+        } catch (err) {
+            if (feedback) {
+                feedback.textContent = 'Microphone permission denied. Please allow mic access.';
+                feedback.classList.add('active');
+            }
+            scheduleHide(3000);
+            return false;
+        }
+    };
+
     const startRecognitionSafe = () => {
         if (isRecognizing) return;
         try {
@@ -773,11 +789,13 @@ if (voiceBtn && !recognitionProvider) {
         window.speechSynthesis.speak(utterance);
     }
 
-    voiceBtn.addEventListener('click', () => {
+    voiceBtn.addEventListener('click', async () => {
         if (isAwake) {
             setAwakeState(false);
             if (!wakeModeEnabled) recognition.stop();
         } else {
+            const allowed = await requestMicPermission();
+            if (!allowed) return;
             setAwakeState(true);
             clearHideTimer();
             if (feedback) {
