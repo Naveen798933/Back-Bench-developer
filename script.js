@@ -856,7 +856,7 @@ window.addEventListener('load', initSkillGlobe);
         setState(STATES.EXECUTING);
         if (typeof playHoverSound === 'function') playHoverSound();
         cmd.run();
-        if (cmd.msg) speakResponse(customLabel || cmd.msg);
+        if (cmd.msg) speakResponse(customLabel || cmd.msg, cmd.id !== 'stop');
         else setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
     }
 
