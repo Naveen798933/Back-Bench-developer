@@ -797,7 +797,7 @@ window.addEventListener('load', initSkillGlobe);
         }, 7000);
     }
 
-    function speakResponse(text) {
+    function speakResponse(text, keepListening = false) {
         if (!text || !('speechSynthesis' in window)) return;
         const soundIcon = document.querySelector('#sound-toggle i');
         if (soundIcon && soundIcon.classList.contains('fa-volume-xmark')) return;
@@ -808,14 +808,20 @@ window.addEventListener('load', initSkillGlobe);
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.rate = 1.05;
         utterance.pitch = 1.0;
+        let finished = false;
         const finishSpeak = () => {
+            if (finished) return;
+            finished = true;
             isSpeaking = false;
-            if (state === STATES.SPEAKING) {
+            if (keepListening) {
+                enterAwakeWindow();
+            } else if (state === STATES.SPEAKING) {
                 setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
             }
         };
         utterance.onend = finishSpeak;
         utterance.onerror = finishSpeak;
+        setTimeout(finishSpeak, 4000);
         window.speechSynthesis.speak(utterance);
     }
 
@@ -913,7 +919,7 @@ window.addEventListener('load', initSkillGlobe);
                 if (!isFinal || remainder.length <= 2) {
                     setState(STATES.WAKE_WORD_DETECTED, 'Listening...');
                     enterAwakeWindow();
-                    speakResponse("Yes, I'm listening.");
+                    speakResponse("Yes, I'm listening.", true);
                     return;
                 }
             }
