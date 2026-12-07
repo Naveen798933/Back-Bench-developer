@@ -1445,12 +1445,36 @@ if (
     if (!toggleBtn || !widget || !form || !input || !messages) return;
 
     const kb = [
-        { keys: ['skill', 'stack', 'tech', 'react', 'python', 'three', 'java'], reply: 'Naveen specializes in React, Node.js, Python, Three.js/WebGL, Firebase, Java Spring Boot, MongoDB, AWS, and TensorFlow.' },
-        { keys: ['project', 'nexus', 'nova', 'sentient', 'aegis', 'work'], reply: 'Featured projects: 1) Nexus (AI Web Builder), 2) Nova (Real-Time IDE), 3) Sentient.js (WebGL Emotion Engine), 4) Aegis (Zero-Knowledge Vault), plus Apex Constructions & Sky-High Academy.' },
-        { keys: ['contact', 'hire', 'email', 'whatsapp', 'phone', 'reach'], reply: 'You can reach Naveen via WhatsApp or Email in the Contact section, or click the Resume button to preview/download his PDF resume.' },
-        { keys: ['resume', 'cv', 'pdf'], reply: 'Click the Resume button in the hero/navbar (or press Cmd+K -> Download Resume) to preview and download Naveen_Kota_Resume.' },
-        { keys: ['who', 'about', 'naveen', 'location', 'india'], reply: 'Naveen Kota is a Full Stack Web Developer & AI Enthusiast from Vijayawada, India, focused on scalable architectures and interactive 3D web experiences.' }
+        { keys: ['hi', 'hello', 'hey', 'greetings', 'help', 'what can you'], reply: 'Hi! I\'m Naveen\'s AI Portfolio Assistant. Ask me about his skills, projects (Nexus, Nova, Sentient.js, Aegis, Construction, Sky-High), experience, achievements, resume, or contact details!' },
+        { keys: ['who', 'about', 'naveen', 'kota', 'location', 'vijayawada', 'india', 'bio', 'profile'], reply: 'Naveen Kota is a Full Stack Web Developer & AI Enthusiast based in Vijayawada, India. He specializes in building scalable web architectures, AI-powered tools, and interactive 3D/WebGL experiences.' },
+        { keys: ['skill', 'stack', 'tech', 'language', 'framework', 'react', 'python', 'three', 'java', 'node', 'aws', 'firebase', 'mongodb', 'tensorflow'], reply: 'Naveen\'s tech stack includes: Frontend (HTML5, CSS3, JavaScript, React, Three.js/WebGL, GSAP), Backend (Node.js, Python, Java Spring Boot, Firebase, MongoDB), and Cloud/AI (AWS, TensorFlow, Web Speech API).' },
+        { keys: ['nexus'], reply: 'Nexus is Naveen\'s AI Web Builder project that generates responsive, production-ready web interfaces using AI.' },
+        { keys: ['nova'], reply: 'Nova is a Real-Time Collaborative IDE built by Naveen for live code editing and instant previews.' },
+        { keys: ['sentient'], reply: 'Sentient.js is Naveen\'s WebGL Emotion Engine that renders reactive 3D visuals driven by real-time sentiment/emotion data.' },
+        { keys: ['aegis'], reply: 'Aegis is a Zero-Knowledge Security Vault designed for client-side encrypted storage.' },
+        { keys: ['construction', 'seelam', 'apex', 'estimator'], reply: 'The Construction Project (SEELAM GROUP) is a full-featured structural design & approvals site featuring an Interactive Cost & Timeline Estimator, Dark/Light mode, and a filterable Project Gallery.' },
+        { keys: ['sky', 'high', 'academy'], reply: 'Sky-High Academy is an educational web platform built by Naveen—you can launch its Live Preview directly from the Projects section.' },
+        { keys: ['project', 'work', 'portfolio', 'built', 'demo'], reply: 'Featured projects: 1) Nexus (AI Web Builder), 2) Nova (Real-Time IDE), 3) Sentient.js (WebGL Emotion Engine), 4) Aegis (Zero-Knowledge Vault), 5) SEELAM GROUP Construction Site, and 6) Sky-High Academy.' },
+        { keys: ['experience', 'career', 'job', 'intern', 'milestone', 'education'], reply: 'You can view Naveen\'s career milestones, internships, and technical journey in the Experience section (or say "Hey Naveen, show experience").' },
+        { keys: ['achievement', 'award', 'certificate', 'certification', 'stats'], reply: 'Check the Stats & Achievements sections for Naveen\'s completed projects, certifications, and technical milestones.' },
+        { keys: ['contact', 'hire', 'email', 'whatsapp', 'phone', 'reach', 'linkedin', 'github', 'instagram', 'social'], reply: 'Reach Naveen via WhatsApp (+91 7989335769), Email in the Contact section, GitHub (Naveen798933), or LinkedIn (naveen-kota-595924378).' },
+        { keys: ['resume', 'cv', 'pdf', 'download'], reply: 'Click the "Download CV" button in the navbar (or press Cmd/Ctrl+K -> Download Resume) to preview or download Naveen_Kota_Resume.' },
+        { keys: ['voice', 'wake', 'command', 'palette', 'terminal', 'matrix', 'theme'], reply: 'This portfolio includes Voice Control (say "Hey Naveen"), a Command Palette (Cmd/Ctrl+K), an Interactive Terminal, Dark/Light Theme toggle, and Matrix Mode!' }
     ];
+
+    function findBestReply(query) {
+        const q = query.toLowerCase();
+        let best = null;
+        let bestScore = 0;
+        for (const item of kb) {
+            const score = item.keys.reduce((acc, k) => acc + (q.includes(k) ? 1 : 0), 0);
+            if (score > bestScore) {
+                bestScore = score;
+                best = item.reply;
+            }
+        }
+        return best || 'I\'m not sure about that specific detail, but you can ask about Naveen\'s skills, projects (Nexus, Nova, Sentient.js, Aegis), experience, resume, or contact info!';
+    }
 
     function appendMsg(text, role) {
         const div = document.createElement('div');
