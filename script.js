@@ -1044,8 +1044,7 @@ window.addEventListener('load', initSkillGlobe);
     }
 
     const unlockOnGesture = () => {
-        if (wakeModeEnabled && !isRecognizing && state !== STATES.ERROR && state !== STATES.DISABLED) {
-            setState(STATES.STANDBY);
+        if (wakeModeEnabled && !isRecognizing && state === STATES.STANDBY) {
             startRecognitionSafe();
         }
     };
