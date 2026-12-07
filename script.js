@@ -954,10 +954,11 @@ if (voiceBtn && !recognitionProvider) {
         }
     };
 
-    // Attempt auto-start on load, and retry on first user interaction if blocked by browser policy
-    startRecognitionSafe();
+    // Start wake listener on first user interaction (browsers block mic before a gesture)
     const unlockWakeOnGesture = () => {
-        if (wakeModeEnabled) startRecognitionSafe();
+        if (wakeModeEnabled && !isRecognizing) {
+            startRecognitionSafe();
+        }
     };
     document.addEventListener('click', unlockWakeOnGesture, { once: true });
     document.addEventListener('keydown', unlockWakeOnGesture, { once: true });
