@@ -917,9 +917,9 @@ window.addEventListener('load', initSkillGlobe);
                 lastWakeTime = Date.now();
                 const remainder = transcript.split(matchedWake).pop()?.trim() || '';
                 if (!isFinal || remainder.length <= 2) {
-                    setState(STATES.WAKE_WORD_DETECTED, 'Listening...');
+                    console.debug('[Voice] Wake word detected:', matchedWake);
+                    if (typeof playHoverSound === 'function') playHoverSound();
                     enterAwakeWindow();
-                    speakResponse("Yes, I'm listening.", true);
                     return;
                 }
             }
