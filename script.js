@@ -670,400 +670,374 @@ function initSkillGlobe() {
 }
 window.addEventListener('load', initSkillGlobe);
 
-// --- 20. Advanced Voice Command System ---
-const voiceBtn = document.getElementById('voice-btn');
-const feedback = document.getElementById('voice-feedback');
-const voiceGuide = document.getElementById('voice-guide');
-const recognitionProvider = window.SpeechRecognition || window.webkitSpeechRecognition;
+// --- 20. Advanced Voice Command System (Production State Machine) ---
+(function initVoiceAssistant() {
+    const voiceBtn = document.getElementById('voice-btn');
+    const wakeBtn = document.getElementById('wake-btn');
+    const feedback = document.getElementById('voice-feedback');
+    const voiceGuide = document.getElementById('voice-guide');
+    const RecognitionProvider = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-if (voiceBtn && !recognitionProvider) {
-    voiceBtn.addEventListener('click', () => {
-        if (!feedback) return;
-        feedback.textContent = 'Voice control not supported in this browser.';
-        feedback.classList.add('active');
-        setTimeout(() => feedback.classList.remove('active'), 2500);
-    });
-} else if (voiceBtn && recognitionProvider) {
-    const recognition = new recognitionProvider();
+    if (!voiceBtn) return;
+
+    if (!RecognitionProvider) {
+        voiceBtn.addEventListener('click', () => {
+            if (!feedback) return;
+            feedback.textContent = 'Voice control not supported in this browser.';
+            feedback.classList.add('active');
+            setTimeout(() => feedback.classList.remove('active'), 2500);
+        });
+        return;
+    }
+
+    const STATES = {
+        INITIALIZING: 'INITIALIZING',
+        PERMISSION_REQUIRED: 'PERMISSION_REQUIRED',
+        STANDBY: 'STANDBY',
+        WAKE_WORD_DETECTED: 'WAKE_WORD_DETECTED',
+        LISTENING: 'LISTENING',
+        PROCESSING: 'PROCESSING',
+        EXECUTING: 'EXECUTING',
+        SPEAKING: 'SPEAKING',
+        RECOVERING: 'RECOVERING',
+        SUSPENDED: 'SUSPENDED',
+        ERROR: 'ERROR',
+        DISABLED: 'DISABLED'
+    };
+
+    const WAKE_PHRASES = [
+        'hey naveen', 'hey navin', 'hey naven', 'hey maven',
+        'ok naveen', 'hey portfolio', 'wake up'
+    ];
+
+    const COMMAND_REGISTRY = [
+        { id: 'home', aliases: ['go home', 'home section', 'top of page'], msg: 'Going to home.', run: () => document.getElementById('home')?.scrollIntoView({ behavior: 'smooth' }) },
+        { id: 'about', aliases: ['about', 'who are you', 'profile', 'story', 'bio', 'personal', 'info'], msg: 'Opening about section.', run: () => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' }) },
+        { id: 'stats', aliases: ['stats', 'statistics', 'numbers', 'metrics'], msg: 'Showing stats.', run: () => document.getElementById('stats')?.scrollIntoView({ behavior: 'smooth' }) },
+        { id: 'skills', aliases: ['skill', 'tech', 'arsenal', 'language', 'stack', 'tool', 'expertise', 'capabilities'], msg: 'Showing skills.', run: () => document.getElementById('skills')?.scrollIntoView({ behavior: 'smooth' }) },
+        { id: 'experience', aliases: ['experience', 'milestone', 'job', 'work history', 'intern', 'career', 'education'], msg: 'Showing experience.', run: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }) },
+        { id: 'projects', aliases: ['project', 'work', 'innovation', 'app', 'portfolio', 'creation', 'demo', 'showcase'], msg: 'Showing projects.', run: () => document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' }) },
+        { id: 'achievements', aliases: ['achievement', 'award', 'certificate', 'certification'], msg: 'Showing achievements.', run: () => document.getElementById('achievements')?.scrollIntoView({ behavior: 'smooth' }) },
+        { id: 'terminal', aliases: ['terminal', 'console', 'cli'], msg: 'Opening terminal.', run: () => document.getElementById('terminal-section')?.scrollIntoView({ behavior: 'smooth' }) },
+        { id: 'contact', aliases: ['contact', 'message', 'reach out', 'email', 'connect', 'hire', 'talk', 'chat'], msg: 'Opening contact section.', run: () => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) },
+        { id: 'resume', aliases: ['resume', 'cv', 'download', 'pdf', 'document'], msg: 'Downloading resume.', run: () => document.querySelector('.resume-btn')?.click() },
+        { id: 'dark', aliases: ['dark mode', 'dark theme'], msg: 'Dark mode enabled.', run: () => { if (document.body.classList.contains('light-theme')) document.getElementById('theme-toggle')?.click(); } },
+        { id: 'light', aliases: ['light mode', 'light theme'], msg: 'Light mode enabled.', run: () => { if (!document.body.classList.contains('light-theme')) document.getElementById('theme-toggle')?.click(); } },
+        { id: 'theme', aliases: ['toggle theme', 'switch theme', 'change theme'], msg: 'Theme toggled.', run: () => document.getElementById('theme-toggle')?.click() },
+        { id: 'scrollDown', aliases: ['scroll down', 'page down', 'move down'], msg: '', run: () => window.scrollBy({ top: window.innerHeight * 0.75, behavior: 'smooth' }) },
+        { id: 'scrollUp', aliases: ['scroll up', 'page up', 'move up'], msg: '', run: () => window.scrollBy({ top: -window.innerHeight * 0.75, behavior: 'smooth' }) },
+        { id: 'scrollTop', aliases: ['scroll to top', 'back to top', 'go to top'], msg: 'Scrolling to top.', run: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+        { id: 'search', aliases: ['open search', 'command palette', 'search'], msg: 'Opening command palette.', run: () => document.getElementById('cmd-palette-trigger')?.click() },
+        { id: 'help', aliases: ['help', 'what can you say', 'commands'], msg: 'You can say: show skills, see projects, dark mode, scroll down, or open search.', run: () => voiceGuide?.classList.add('active') },
+        { id: 'stop', aliases: ['stop listening', 'cancel', 'close voice'], msg: 'Voice control on standby.', run: () => {} },
+        { id: 'matrix', aliases: ['matrix', 'hacker', 'system', 'green', 'breach', 'enter the matrix'], msg: 'Matrix mode activated.', run: () => { if (typeof activateMatrixMode === 'function') activateMatrixMode(); } }
+    ];
+
+    const recognition = new RecognitionProvider();
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = 'en-US';
 
-    const wakeBtn = document.getElementById('wake-btn');
-    const wakePhrases = ['hey naveen', 'hey navin', 'hey naven', 'hey maven', 'ok naveen', 'hey portfolio', 'wake up'];
+    let state = STATES.INITIALIZING;
     let wakeModeEnabled = true;
-    let isAwake = false;
     let isRecognizing = false;
+    let isSpeaking = false;
+    let retryCount = 0;
+    const MAX_RETRIES = 5;
     let lastWakeTime = 0;
+    let lastExecTime = 0;
+    let lastExecId = '';
     let hideTimer = null;
     let awakeTimer = null;
+    let retryTimer = null;
 
-    if (wakeBtn) wakeBtn.classList.add('listening');
-
-    const clearHideTimer = () => {
-        if (hideTimer) {
-            clearTimeout(hideTimer);
-            hideTimer = null;
+    function setState(nextState, statusText) {
+        state = nextState;
+        const isListeningUI = nextState === STATES.LISTENING || nextState === STATES.WAKE_WORD_DETECTED || nextState === STATES.PROCESSING;
+        voiceBtn.classList.toggle('listening', isListeningUI);
+        if (wakeBtn) wakeBtn.classList.toggle('listening', wakeModeEnabled && nextState !== STATES.DISABLED && nextState !== STATES.ERROR);
+        if (statusText && feedback) {
+            feedback.textContent = statusText;
+            feedback.classList.add('active');
         }
-    };
+    }
 
-    const scheduleHide = (delay = 1500) => {
-        clearHideTimer();
+    function clearTimers() {
+        if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+        if (awakeTimer) { clearTimeout(awakeTimer); awakeTimer = null; }
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    }
+
+    function scheduleHide(delay = 1500) {
+        if (hideTimer) clearTimeout(hideTimer);
         hideTimer = setTimeout(() => {
             feedback?.classList.remove('active');
             voiceGuide?.classList.remove('active');
         }, delay);
-    };
+    }
 
-    const setAwakeState = (awake) => {
-        isAwake = awake;
-        voiceBtn.classList.toggle('listening', awake);
-        if (awakeTimer) {
-            clearTimeout(awakeTimer);
-            awakeTimer = null;
-        }
-        if (awake) {
-            awakeTimer = setTimeout(() => {
-                setAwakeState(false);
+    function enterAwakeWindow() {
+        setState(STATES.LISTENING, 'Listening...');
+        voiceGuide?.classList.add('active');
+        if (awakeTimer) clearTimeout(awakeTimer);
+        awakeTimer = setTimeout(() => {
+            if (state === STATES.LISTENING || state === STATES.WAKE_WORD_DETECTED) {
+                setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
                 scheduleHide(400);
-            }, 6000);
-        }
-    };
+            }
+        }, 7000);
+    }
 
-    const requestMicPermission = async () => {
+    function speakResponse(text) {
+        if (!text || !('speechSynthesis' in window)) return;
+        const soundIcon = document.querySelector('#sound-toggle i');
+        if (soundIcon && soundIcon.classList.contains('fa-volume-xmark')) return;
+
+        window.speechSynthesis.cancel();
+        isSpeaking = true;
+        setState(STATES.SPEAKING);
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1.05;
+        utterance.pitch = 1.0;
+        const finishSpeak = () => {
+            isSpeaking = false;
+            if (state === STATES.SPEAKING) {
+                setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
+            }
+        };
+        utterance.onend = finishSpeak;
+        utterance.onerror = finishSpeak;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    async function requestMicPermission() {
         if (!navigator.mediaDevices?.getUserMedia) return true;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             stream.getTracks().forEach((t) => t.stop());
             return true;
         } catch (err) {
-            if (feedback) {
-                feedback.textContent = 'Microphone permission denied. Please allow mic access.';
-                feedback.classList.add('active');
-            }
+            setState(STATES.PERMISSION_REQUIRED, 'Microphone permission denied. Please allow mic access.');
             scheduleHide(3000);
             return false;
         }
-    };
+    }
 
-    const startRecognitionSafe = () => {
-        if (isRecognizing) return;
+    function startRecognitionSafe() {
+        if (isRecognizing || state === STATES.DISABLED || state === STATES.ERROR || state === STATES.SUSPENDED) return;
         try {
             recognition.start();
         } catch (e) {
-            // Ignore if already started
+            // Ignore InvalidStateError if already starting
         }
-    };
-
-    const commands = {
-        'home': ['go home', 'home section', 'top of page'],
-        'about': ['about', 'who are you', 'profile', 'story', 'bio', 'personal', 'info'],
-        'stats': ['stats', 'statistics', 'numbers', 'metrics'],
-        'skills': ['skill', 'tech', 'arsenal', 'language', 'stack', 'tool', 'expertise', 'capabilities'],
-        'experience': ['experience', 'milestone', 'job', 'work history', 'intern', 'career', 'education'],
-        'projects': ['project', 'work', 'innovation', 'app', 'portfolio', 'creation', 'demo', 'showcase'],
-        'achievements': ['achievement', 'award', 'certificate', 'certification'],
-        'terminal': ['terminal', 'console', 'cli'],
-        'contact': ['contact', 'message', 'reach out', 'email', 'connect', 'hire', 'talk', 'chat'],
-        'resume': ['resume', 'cv', 'download', 'pdf', 'document'],
-        'dark': ['dark mode', 'dark theme'],
-        'light': ['light mode', 'light theme'],
-        'theme': ['toggle theme', 'switch theme', 'change theme'],
-        'scrollDown': ['scroll down', 'page down', 'move down'],
-        'scrollUp': ['scroll up', 'page up', 'move up'],
-        'scrollTop': ['scroll to top', 'back to top', 'go to top'],
-        'search': ['open search', 'command palette', 'search'],
-        'help': ['help', 'what can you say', 'commands'],
-        'stop': ['stop listening', 'cancel', 'close voice'],
-        'matrix': ['matrix', 'hacker', 'system', 'green', 'breach', 'enter the matrix']
-    };
-
-    function speakResponse(text) {
-        if (!('speechSynthesis' in window)) return;
-        const soundIcon = document.querySelector('#sound-toggle i');
-        if (soundIcon && soundIcon.classList.contains('fa-volume-xmark')) return;
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.05;
-        utterance.pitch = 1.0;
-        window.speechSynthesis.speak(utterance);
     }
 
-    voiceBtn.addEventListener('click', async () => {
-        if (isAwake) {
-            setAwakeState(false);
-            if (!wakeModeEnabled) recognition.stop();
-        } else {
-            const allowed = await requestMicPermission();
-            if (!allowed) return;
-            setAwakeState(true);
-            clearHideTimer();
-            if (feedback) {
-                feedback.textContent = 'Speak now...';
-                feedback.classList.add('active');
-            }
-            voiceGuide?.classList.add('active');
-            startRecognitionSafe();
+    function executeCommand(cmd, customLabel) {
+        const now = Date.now();
+        if (cmd.id === lastExecId && now - lastExecTime < 1200) return;
+        lastExecId = cmd.id;
+        lastExecTime = now;
+
+        setState(STATES.EXECUTING);
+        if (typeof playHoverSound === 'function') playHoverSound();
+        cmd.run();
+        if (cmd.msg) speakResponse(customLabel || cmd.msg);
+        else setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
+    }
+
+    function matchAndRun(transcript) {
+        setState(STATES.PROCESSING);
+        const cards = Array.from(document.querySelectorAll('.project-card'));
+        const matchedCard = cards.find((card) => {
+            const title = card.querySelector('h3')?.textContent?.toLowerCase().trim();
+            return title && title.split(/s+/).some((w) => w.length > 3 && transcript.includes(w));
+        });
+
+        if (matchedCard) {
+            const title = matchedCard.querySelector('h3')?.textContent?.trim() || 'project';
+            matchedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            speakResponse('Opening ' + title + '.');
+            return true;
         }
-    });
+
+        const matchedCmd = COMMAND_REGISTRY.find((c) => c.aliases.some((a) => transcript.includes(a)));
+        if (matchedCmd) {
+            executeCommand(matchedCmd);
+            return true;
+        }
+        return false;
+    }
 
     recognition.onstart = () => {
         isRecognizing = true;
-        if (isAwake) {
-            clearHideTimer();
-            if (feedback) {
-                feedback.textContent = 'Speak now...';
-                feedback.classList.add('active');
-            }
-            voiceGuide?.classList.add('active');
-            if (typeof playHoverSound === 'function') playHoverSound();
+        retryCount = 0;
+        if (state === STATES.INITIALIZING || state === STATES.RECOVERING) {
+            setState(wakeModeEnabled ? STATES.STANDBY : STATES.LISTENING);
         }
     };
 
     recognition.onresult = (event) => {
+        if (isSpeaking) return;
         let transcript = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
             transcript += event.results[i][0].transcript;
         }
         transcript = transcript.toLowerCase().trim();
+        if (!transcript) return;
 
-        if (feedback && isAwake) feedback.textContent = transcript;
+        const isFinal = event.results[event.results.length - 1].isFinal;
+        if (feedback && (state === STATES.LISTENING || state === STATES.WAKE_WORD_DETECTED)) {
+            feedback.textContent = transcript;
+        }
 
-        // Instant wake-word detection on interim OR final results
-        if (!isAwake && wakeModeEnabled && Date.now() - lastWakeTime > 2000) {
-            const matchedWake = wakePhrases.find((p) => transcript.includes(p));
+        // Instant wake-word detection on interim or final
+        if (state === STATES.STANDBY && wakeModeEnabled && Date.now() - lastWakeTime > 1800) {
+            const matchedWake = WAKE_PHRASES.find((p) => transcript.includes(p));
             if (matchedWake) {
                 lastWakeTime = Date.now();
                 const remainder = transcript.split(matchedWake).pop()?.trim() || '';
-                if (!event.results[event.results.length - 1].isFinal || remainder.length <= 2) {
-                    setAwakeState(true);
-                    if (feedback) {
-                        feedback.textContent = 'Listening...';
-                        feedback.classList.add('active');
-                    }
-                    voiceGuide?.classList.add('active');
+                if (!isFinal || remainder.length <= 2) {
+                    setState(STATES.WAKE_WORD_DETECTED, 'Listening...');
+                    enterAwakeWindow();
                     speakResponse("Yes, I'm listening.");
                     return;
                 }
             }
         }
 
-        if (event.results[event.results.length - 1].isFinal) {
-            const lastResult = event.results[event.results.length - 1][0];
-            if (typeof lastResult.confidence === 'number' && lastResult.confidence > 0 && lastResult.confidence < 0.35) {
-                if (isAwake) {
-                    if (feedback) feedback.textContent = "Didn't catch that. Try again.";
-                    scheduleHide(1800);
-                }
-                return;
+        if (!isFinal) return;
+
+        const lastAlt = event.results[event.results.length - 1][0];
+        if (typeof lastAlt.confidence === 'number' && lastAlt.confidence > 0 && lastAlt.confidence < 0.35) {
+            if (state === STATES.LISTENING) {
+                if (feedback) feedback.textContent = "Didn't catch that. Try again.";
+                scheduleHide(1800);
             }
+            return;
+        }
 
-            // If final transcript is just the wake phrase itself, keep listening for the actual command
-            const matchedWakeFinal = wakePhrases.find((p) => transcript.includes(p));
-            if (matchedWakeFinal) {
-                const remainderFinal = transcript.split(matchedWakeFinal).pop()?.trim() || '';
-                if (remainderFinal.length <= 2) {
-                    return;
-                }
-                transcript = remainderFinal;
-            }
+        // Ignore wake-only final transcript so user can speak follow-up command
+        const wakeMatch = WAKE_PHRASES.find((p) => transcript.includes(p));
+        if (wakeMatch) {
+            const remainder = transcript.split(wakeMatch).pop()?.trim() || '';
+            if (remainder.length <= 2) return;
+            transcript = remainder;
+        } else if (state !== STATES.LISTENING && state !== STATES.WAKE_WORD_DETECTED) {
+            return;
+        }
 
-            // Check for wake phrase if not already awake
-            if (!isAwake && wakeModeEnabled) {
-                const matchedWake = wakePhrases.find((p) => transcript.includes(p));
-                if (!matchedWake) return;
-
-                const remainder = transcript.split(matchedWake).pop()?.trim() || '';
-                if (remainder.length > 2) {
-                    transcript = remainder;
-                } else {
-                    setAwakeState(true);
-                    if (feedback) {
-                        feedback.textContent = 'Listening...';
-                        feedback.classList.add('active');
-                    }
-                    voiceGuide?.classList.add('active');
-                    speakResponse("Yes, I'm listening.");
-                    return;
-                }
-            }
-
-            if (!isAwake && !wakeModeEnabled) return;
-
-            let found = false;
-
-            // Dynamic project matching (e.g., "open construction", "show nexus")
-            const projectCards = Array.from(document.querySelectorAll('.project-card'));
-            const matchedProject = projectCards.find((card) => {
-                const title = card.querySelector('h3')?.textContent?.toLowerCase().trim();
-                return title && title.split(/\s+/).some((word) => word.length > 3 && transcript.includes(word));
-            });
-
-            if (matchedProject) {
-                const title = matchedProject.querySelector('h3')?.textContent?.trim() || 'project';
-                matchedProject.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                speakResponse(`Opening ${title}.`);
-                found = true;
-            } else {
-                for (const [key, aliases] of Object.entries(commands)) {
-                    if (aliases.some(alias => transcript.includes(alias))) {
-                        executeVoiceAction(key);
-                        found = true;
-                        break;
-                    }
-                }
-            }
-
-            setAwakeState(false);
-            if (!found) {
-                if (feedback) feedback.textContent = "Command not recognized.";
-                scheduleHide(2000);
-            } else {
-                scheduleHide(1500);
-            }
+        const ok = matchAndRun(transcript);
+        if (!ok) {
+            if (feedback) feedback.textContent = 'Command not recognized.';
+            setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
+            scheduleHide(2000);
+        } else {
+            scheduleHide(1500);
         }
     };
 
     recognition.onerror = (event) => {
         isRecognizing = false;
         const err = event?.error;
-
-        if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture') {
+        if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture' || err === 'language-not-supported') {
             wakeModeEnabled = false;
-            wakeBtn?.classList.remove('listening');
-            setAwakeState(false);
-            if (feedback) {
-                feedback.textContent = err === 'audio-capture' ? 'No microphone found.' : 'Microphone permission denied.';
-                feedback.classList.add('active');
-            }
-            scheduleHide(2500);
+            clearTimers();
+            setState(STATES.ERROR, err === 'audio-capture' ? 'No microphone found.' : 'Microphone permission denied.');
+            scheduleHide(3000);
             return;
         }
 
-        if (!isAwake && (err === 'no-speech' || err === 'aborted')) {
+        if ((err === 'no-speech' || err === 'aborted') && state === STATES.STANDBY) {
             return;
         }
 
-        setAwakeState(false);
-        const errorMessages = {
-            'no-speech': 'No speech detected.',
-            'network': 'Network error. Check connection.',
-            'aborted': 'Listening stopped.'
-        };
-        if (feedback) {
-            feedback.textContent = errorMessages[err] || 'Error: Check Microphone';
-            feedback.classList.add('active');
+        if (state === STATES.LISTENING) {
+            setState(STATES.RECOVERING, err === 'network' ? 'Network error. Reconnecting...' : 'Reconnecting...');
+            scheduleHide(1800);
         }
-        scheduleHide(2000);
     };
 
     recognition.onend = () => {
         isRecognizing = false;
-        if (wakeModeEnabled || isAwake) {
-            setTimeout(startRecognitionSafe, 300);
+        if (!wakeModeEnabled || state === STATES.DISABLED || state === STATES.ERROR || state === STATES.SUSPENDED) return;
+        if (retryCount >= MAX_RETRIES) {
+            setState(STATES.ERROR, 'Voice recognition paused. Click mic to retry.');
+            scheduleHide(3000);
+            return;
         }
+        const delay = Math.min(300 * Math.pow(2, retryCount), 4800);
+        retryCount++;
+        setState(STATES.RECOVERING);
+        retryTimer = setTimeout(startRecognitionSafe, delay);
     };
 
-    // Start wake listener on first user interaction (browsers block mic before a gesture)
-    const unlockWakeOnGesture = () => {
-        if (wakeModeEnabled && !isRecognizing) {
-            startRecognitionSafe();
+    voiceBtn.addEventListener('click', async () => {
+        if (state === STATES.LISTENING || state === STATES.WAKE_WORD_DETECTED) {
+            setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
+            scheduleHide(400);
+            if (!wakeModeEnabled) recognition.stop();
+            return;
         }
-    };
-    document.addEventListener('click', unlockWakeOnGesture, { once: true });
-    document.addEventListener('keydown', unlockWakeOnGesture, { once: true });
+        const allowed = await requestMicPermission();
+        if (!allowed) return;
+        retryCount = 0;
+        enterAwakeWindow();
+        startRecognitionSafe();
+    });
 
     if (wakeBtn) {
         wakeBtn.addEventListener('click', async () => {
             if (!wakeModeEnabled) {
                 const allowed = await requestMicPermission();
                 if (!allowed) return;
-            }
-            wakeModeEnabled = !wakeModeEnabled;
-            wakeBtn.classList.toggle('listening', wakeModeEnabled);
-            if (wakeModeEnabled) {
-                if (feedback) {
-                    feedback.textContent = 'Wake mode ON: Say "Hey Naveen"';
-                    feedback.classList.add('active');
-                }
+                wakeModeEnabled = true;
+                retryCount = 0;
+                setState(STATES.STANDBY, 'Wake mode ON: Say "Hey Naveen"');
                 scheduleHide(2500);
                 startRecognitionSafe();
             } else {
-                setAwakeState(false);
+                wakeModeEnabled = false;
+                clearTimers();
+                setState(STATES.DISABLED, 'Wake mode OFF');
                 recognition.stop();
-                if (feedback) {
-                    feedback.textContent = 'Wake mode OFF';
-                    feedback.classList.add('active');
-                }
                 scheduleHide(1500);
             }
         });
     }
 
-    function executeVoiceAction(action) {
-        if (typeof playHoverSound === 'function') playHoverSound();
-
-        const scrollOptions = { behavior: 'smooth' };
-        const scrollTo = (id, msg) => {
-            document.getElementById(id)?.scrollIntoView(scrollOptions);
-            if (msg) speakResponse(msg);
-        };
-
-        switch (action) {
-            case 'home': scrollTo('home', 'Going to home.'); break;
-            case 'about': scrollTo('about', 'Opening about section.'); break;
-            case 'stats': scrollTo('stats', 'Showing stats.'); break;
-            case 'skills': scrollTo('skills', 'Showing skills.'); break;
-            case 'experience': scrollTo('experience', 'Showing experience.'); break;
-            case 'projects': scrollTo('projects', 'Showing projects.'); break;
-            case 'achievements': scrollTo('achievements', 'Showing achievements.'); break;
-            case 'terminal': scrollTo('terminal-section', 'Opening terminal.'); break;
-            case 'contact': scrollTo('contact', 'Opening contact section.'); break;
-            case 'resume':
-                document.querySelector('.resume-btn')?.click();
-                speakResponse('Downloading resume.');
-                break;
-            case 'dark':
-                if (document.body.classList.contains('light-theme')) document.getElementById('theme-toggle')?.click();
-                speakResponse('Dark mode enabled.');
-                break;
-            case 'light':
-                if (!document.body.classList.contains('light-theme')) document.getElementById('theme-toggle')?.click();
-                speakResponse('Light mode enabled.');
-                break;
-            case 'theme':
-                document.getElementById('theme-toggle')?.click();
-                speakResponse('Theme toggled.');
-                break;
-            case 'scrollDown':
-                window.scrollBy({ top: window.innerHeight * 0.75, behavior: 'smooth' });
-                break;
-            case 'scrollUp':
-                window.scrollBy({ top: -window.innerHeight * 0.75, behavior: 'smooth' });
-                break;
-            case 'scrollTop':
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                speakResponse('Scrolling to top.');
-                break;
-            case 'search':
-                document.getElementById('cmd-palette-trigger')?.click();
-                speakResponse('Opening command palette.');
-                break;
-            case 'help':
-                voiceGuide?.classList.add('active');
-                speakResponse('You can say: show skills, see projects, dark mode, scroll down, or open search.');
-                break;
-            case 'stop':
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            if (isRecognizing) {
+                setState(STATES.SUSPENDED);
                 recognition.stop();
-                speakResponse('Voice control stopped.');
-                break;
-            case 'matrix':
-                activateMatrixMode();
-                speakResponse('Matrix mode activated.');
-                break;
+            }
+        } else if (state === STATES.SUSPENDED && wakeModeEnabled) {
+            setState(STATES.STANDBY);
+            startRecognitionSafe();
         }
+    });
+
+    // Check existing permission on load; otherwise start on first user gesture
+    if (navigator.permissions?.query) {
+        navigator.permissions.query({ name: 'microphone' }).then((res) => {
+            if (res.state === 'granted' && wakeModeEnabled) {
+                setState(STATES.STANDBY);
+                startRecognitionSafe();
+            } else {
+                setState(STATES.PERMISSION_REQUIRED);
+            }
+        }).catch(() => setState(STATES.PERMISSION_REQUIRED));
     }
-}
+
+    const unlockOnGesture = () => {
+        if (wakeModeEnabled && !isRecognizing && state !== STATES.ERROR && state !== STATES.DISABLED) {
+            setState(STATES.STANDBY);
+            startRecognitionSafe();
+        }
+    };
+    document.addEventListener('click', unlockOnGesture, { once: true });
+    document.addEventListener('keydown', unlockOnGesture, { once: true });
+})();
 
 // --- 21. Title Mask Scroll Trigger ---
 const titleObserver = new IntersectionObserver((entries) => {
