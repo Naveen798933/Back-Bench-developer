@@ -1462,7 +1462,49 @@ if (
         { keys: ['voice', 'wake', 'command', 'palette', 'terminal', 'matrix', 'theme'], reply: 'This portfolio includes Voice Control (say "Hey Naveen"), a Command Palette (Cmd/Ctrl+K), an Interactive Terminal, Dark/Light Theme toggle, and Matrix Mode!' }
     ];
 
+    let trainedModel = null;
+    fetch('./chatbot_model.json')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => { trainedModel = data; })
+        .catch(() => {});
+
+    function predictWithModel(query) {
+        if (!trainedModel || !trainedModel.idf || !trainedModel.intents) return null;
+        const tokens = (query.toLowerCase().match(/[a-z0-9]+/g) || []);
+        if (!tokens.length) return null;
+
+        const tf = {};
+        tokens.forEach((t) => { tf[t] = (tf[t] || 0) + 1; });
+        const vec = {};
+        let normSq = 0;
+        for (const [tok, count] of Object.entries(tf)) {
+            const idf = trainedModel.idf[tok];
+            if (!idf) continue;
+            const w = (count / tokens.length) * idf;
+            vec[tok] = w;
+            normSq += w * w;
+        }
+        const norm = Math.sqrt(normSq);
+        if (!norm) return null;
+
+        let bestReply = null;
+        let bestScore = 0;
+        for (const item of trainedModel.intents) {
+            let dot = 0;
+            for (const [tok, w] of Object.entries(vec)) {
+                if (item.vector[tok]) dot += (w / norm) * item.vector[tok];
+            }
+            if (dot > bestScore) {
+                bestScore = dot;
+                bestReply = item.response;
+            }
+        }
+        return bestScore >= 0.12 ? bestReply : null;
+    }
+
     function findBestReply(query) {
+        const modelReply = predictWithModel(query);
+        if (modelReply) return modelReply;
         const q = query.toLowerCase();
         let best = null;
         let bestScore = 0;
