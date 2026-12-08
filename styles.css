@@ -1920,3 +1920,57 @@ section[id] {
     outline: none;
     font-size: 0.88rem;
 }
+
+/* =========================================================================
+   UI/UX Micro-Interactions, Scrollbar & Tactile Polish
+   ========================================================================= */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(5, 5, 5, 0.4);
+}
+
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, var(--neon-blue), var(--neon-purple));
+    border-radius: 999px;
+}
+
+.btn-primary:active,
+.btn-secondary:active,
+.btn-glow:active,
+.icon-btn:active {
+    transform: scale(0.97);
+}
+
+.project-card,
+.contact-card {
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.project-card:hover,
+.contact-card:hover {
+    border-color: rgba(0, 242, 254, 0.35);
+}
+
+.ai-quick-chips button {
+    transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+
+.ai-quick-chips button:hover {
+    background: rgba(0, 242, 254, 0.2) !important;
+    border-color: var(--neon-blue) !important;
+    transform: translateY(-1px);
+}
+
+.ai-chat-form input:focus {
+    border-color: var(--neon-blue);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.modal-overlay.active {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
