@@ -501,7 +501,7 @@ function activateMatrixMode() {
     }
     document.documentElement.style.setProperty('--neon-blue', '#00ff00');
     document.documentElement.style.setProperty('--neon-purple', '#003300');
-    alert("SYSTEM BREACHED: Welcome to the Matrix.");
+    if (typeof showToast === 'function') showToast("SYSTEM BREACHED: Welcome to the Matrix.");
 }
 
 // --- 17. Developer Terminal Logic ---
@@ -518,31 +518,74 @@ function escapeHtml(str) {
 }
 
 if (termInput && termOutput) {
-    termInput.addEventListener('keypress', function (e) {
+    const termCommands = ['help', 'whoami', 'skills', 'projects', 'contact', 'resume', 'theme', 'voice', 'date', 'clear'];
+    const termHistory = [];
+    let historyIdx = -1;
+
+    termInput.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowUp') {
+            if (!termHistory.length) return;
+            e.preventDefault();
+            historyIdx = historyIdx === -1 ? termHistory.length - 1 : Math.max(0, historyIdx - 1);
+            this.value = termHistory[historyIdx];
+            return;
+        }
+        if (e.key === 'ArrowDown') {
+            if (!termHistory.length || historyIdx === -1) return;
+            e.preventDefault();
+            historyIdx = historyIdx < termHistory.length - 1 ? historyIdx + 1 : -1;
+            this.value = historyIdx === -1 ? '' : termHistory[historyIdx];
+            return;
+        }
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            const partial = this.value.trim().toLowerCase();
+            if (!partial) return;
+            const match = termCommands.find((c) => c.startsWith(partial));
+            if (match) this.value = match;
+            return;
+        }
         if (e.key === 'Enter') {
             const rawCmd = this.value.trim();
             const cmd = rawCmd.toLowerCase();
             const safeCmd = escapeHtml(rawCmd);
+            if (rawCmd) {
+                termHistory.push(rawCmd);
+                historyIdx = -1;
+            }
             this.value = '';
-            
+
             // Print the command
             termOutput.innerHTML += `<p class="term-line"><span class="term-user">naveen@linux:~$</span> ${safeCmd}</p>`;
-            
+
             // Handle commands
             if (cmd === 'help') {
-                termOutput.innerHTML += `<p class="term-line">> Available commands: <span class="term-highlight">whoami, skills, projects, clear</span></p>`;
+                termOutput.innerHTML += `<p class="term-line">> Available commands: <span class="term-highlight">${termCommands.join(', ')}</span></p>`;
             } else if (cmd === 'whoami') {
                 termOutput.innerHTML += `<p class="term-line">> Naveen Kota - Full Stack Web Developer & AI Enthusiast from India.</p>`;
             } else if (cmd === 'skills') {
                 termOutput.innerHTML += `<p class="term-line">> [React, Node.js, Python, Three.js, Firebase, Java, Spring Boot, Crypto]</p>`;
             } else if (cmd === 'projects') {
                 termOutput.innerHTML += `<p class="term-line">> 1. Nexus (AI Web Builder)<br>> 2. Nova (Real-Time IDE)<br>> 3. Sentient.js (Emotion Engine)<br>> 4. Aegis (Decentralized Vault)</p>`;
+            } else if (cmd === 'contact') {
+                termOutput.innerHTML += `<p class="term-line">> Email: naveenkota68@gmail.com | WhatsApp: +91 7989335769</p>`;
+            } else if (cmd === 'resume') {
+                document.querySelector('.resume-btn')?.click();
+                termOutput.innerHTML += `<p class="term-line">> Opening Resume preview...</p>`;
+            } else if (cmd === 'theme') {
+                document.getElementById('theme-toggle')?.click();
+                termOutput.innerHTML += `<p class="term-line">> Toggled color theme.</p>`;
+            } else if (cmd === 'voice') {
+                document.getElementById('voice-btn')?.click();
+                termOutput.innerHTML += `<p class="term-line">> Triggered voice control.</p>`;
+            } else if (cmd === 'date') {
+                termOutput.innerHTML += `<p class="term-line">> ${escapeHtml(new Date().toLocaleString())}</p>`;
             } else if (cmd === 'clear') {
                 termOutput.innerHTML = '';
             } else if (cmd !== '') {
                 termOutput.innerHTML += `<p class="term-line">> Command not found: ${safeCmd}. Type 'help' for available commands.</p>`;
             }
-            
+
             // Auto scroll to bottom
             const terminalBody = document.getElementById('terminal-body');
             if (terminalBody) {
@@ -581,6 +624,13 @@ const modalBody = document.getElementById('modal-body-content');
 const closeModalBtn = document.getElementById('close-modal');
 
 if(modalOverlay && modalBody) {
+    let lastProjectFocus = null;
+    const closeProjectModal = () => {
+        modalOverlay.classList.remove('active');
+        modalOverlay.setAttribute('aria-hidden', 'true');
+        lastProjectFocus?.focus?.();
+    };
+
     document.querySelectorAll('.project-card .btn-primary').forEach((btn, index) => {
         if (btn.hasAttribute('data-live-url')) return;
         // Change text from Live Demo to Deep Dive for premium feel
@@ -589,33 +639,32 @@ if(modalOverlay && modalBody) {
             e.preventDefault();
             const data = projectModals[index];
             if(data) {
+                lastProjectFocus = document.activeElement;
                 modalBody.innerHTML = `
                     <h2 class="modal-project-title">${data.title}</h2>
-                    <img src="${data.img}" class="modal-project-img" alt="${data.title}">
+                    <img src="${data.img}" class="modal-project-img" alt="${data.title}" loading="lazy">
                     <p class="modal-project-text">${data.desc}</p>
-                    <a href="https://github.com/Naveen798933" target="_blank" class="btn-glow magnetic">View Architecture Code</a>
+                    <a href="https://github.com/Naveen798933" target="_blank" rel="noopener noreferrer" class="btn-glow magnetic">View Architecture Code</a>
                 `;
                 modalOverlay.classList.add('active');
+                modalOverlay.setAttribute('aria-hidden', 'false');
+                closeModalBtn?.focus?.();
                 if(typeof playHoverSound === 'function') playHoverSound();
             }
         });
     });
 
     if (closeModalBtn) {
-        closeModalBtn.addEventListener('click', () => {
-            modalOverlay.classList.remove('active');
-        });
+        closeModalBtn.addEventListener('click', closeProjectModal);
     }
 
     modalOverlay.addEventListener('click', (e) => {
-        if (e.target === modalOverlay) {
-            modalOverlay.classList.remove('active');
-        }
+        if (e.target === modalOverlay) closeProjectModal();
     });
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && modalOverlay.classList.contains('active')) {
-            modalOverlay.classList.remove('active');
+            closeProjectModal();
         }
     });
 }
@@ -633,6 +682,7 @@ function initSkillGlobe() {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     container.appendChild(renderer.domElement);
 
@@ -669,12 +719,28 @@ function initSkillGlobe() {
 
     camera.position.z = 400;
 
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let rafId = null;
+
     function animate() {
-        requestAnimationFrame(animate);
-        group.rotation.y += 0.005;
-        group.rotation.x += 0.002;
+        if (document.hidden) {
+            rafId = null;
+            return;
+        }
+        if (!reduceMotion) {
+            rafId = requestAnimationFrame(animate);
+            group.rotation.y += 0.005;
+            group.rotation.x += 0.002;
+        }
         renderer.render(scene, camera);
     }
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !reduceMotion && rafId === null) {
+            animate();
+        }
+    });
+
     animate();
 }
 window.addEventListener('load', initSkillGlobe);
@@ -1306,7 +1372,7 @@ if (sendEmailBtn && contactForm) {
 
         const subject = encodeURIComponent(`Portfolio Inquiry from ${name}`);
         const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
-        window.location.href = `mailto:naveenkota798933@gmail.com?subject=${subject}&body=${body}`;
+        window.location.href = `mailto:naveenkota68@gmail.com?subject=${subject}&body=${body}`;
         showToast('Opening your email client...');
         contactForm.reset();
     });
@@ -1379,29 +1445,30 @@ const resumeModal = document.getElementById('resume-modal');
 const closeResumeModalBtn = document.getElementById('close-resume-modal');
 const resumeBtns = document.querySelectorAll('.resume-btn');
 if (resumeModal && resumeBtns.length) {
+    let lastResumeFocus = null;
+    const closeResumeModal = () => {
+        resumeModal.classList.remove('active');
+        resumeModal.setAttribute('aria-hidden', 'true');
+        lastResumeFocus?.focus?.();
+    };
     resumeBtns.forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.preventDefault();
+            lastResumeFocus = document.activeElement;
             resumeModal.classList.add('active');
             resumeModal.setAttribute('aria-hidden', 'false');
+            closeResumeModalBtn?.focus?.();
         });
     });
     if (closeResumeModalBtn) {
-        closeResumeModalBtn.addEventListener('click', () => {
-            resumeModal.classList.remove('active');
-            resumeModal.setAttribute('aria-hidden', 'true');
-        });
+        closeResumeModalBtn.addEventListener('click', closeResumeModal);
     }
     resumeModal.addEventListener('click', (e) => {
-        if (e.target === resumeModal) {
-            resumeModal.classList.remove('active');
-            resumeModal.setAttribute('aria-hidden', 'true');
-        }
+        if (e.target === resumeModal) closeResumeModal();
     });
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && resumeModal.classList.contains('active')) {
-            resumeModal.classList.remove('active');
-            resumeModal.setAttribute('aria-hidden', 'true');
+            closeResumeModal();
         }
     });
 }
@@ -1557,6 +1624,25 @@ if (
         div.textContent = text;
         messages.appendChild(div);
         messages.scrollTop = messages.scrollHeight;
+    }
+
+    // Add quick-reply suggestion chips for one-click recruiter queries
+    if (!widget.querySelector('.ai-quick-chips')) {
+        const chipsWrap = document.createElement('div');
+        chipsWrap.className = 'ai-quick-chips';
+        chipsWrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px;border-top:1px solid rgba(255,255,255,0.08);';
+        ['Skills', 'Projects', 'Resume', 'Contact'].forEach((label) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.textContent = label;
+            chip.style.cssText = 'padding:4px 10px;border-radius:999px;border:1px solid rgba(0,242,254,0.35);background:rgba(0,242,254,0.08);color:inherit;font-size:0.75rem;cursor:pointer;';
+            chip.addEventListener('click', () => {
+                appendMsg(label, 'user');
+                setTimeout(() => appendMsg(findBestReply(label), 'bot'), 200);
+            });
+            chipsWrap.appendChild(chip);
+        });
+        form.parentNode.insertBefore(chipsWrap, form);
     }
 
     toggleBtn.addEventListener('click', () => {

@@ -1333,7 +1333,7 @@
     const type = estType.value;
     if (estAreaVal) estAreaVal.textContent = area.toLocaleString('en-IN');
 
-    const ratePerSqFt = type === 'commercial' ? 2200 : type === 'approval' ? 85 : 1800;
+    const ratePerSqFt = type === 'commercial' ? 2000 : type === 'approval' ? 85 : 1500;
     const totalRupees = area * floors * ratePerSqFt;
     const lakhs = totalRupees / 100000;
 

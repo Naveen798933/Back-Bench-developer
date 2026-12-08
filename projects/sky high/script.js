@@ -345,8 +345,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 
                 renderReviews();
                 addReviewForm.reset();
-                
-                alert("Thank you! Your review has been submitted and is now displayed on the website!");
+
+                let statusMsg = document.getElementById('reviewStatusMsg');
+                if (!statusMsg) {
+                    statusMsg = document.createElement('p');
+                    statusMsg.id = 'reviewStatusMsg';
+                    statusMsg.style.cssText = 'margin-top:10px;color:#10b981;font-weight:600;';
+                    addReviewForm.appendChild(statusMsg);
+                }
+                statusMsg.textContent = 'Thank you! Your review has been submitted and is now displayed on the website!';
+                setTimeout(() => { statusMsg.textContent = ''; }, 4000);
             }
         });
     }
