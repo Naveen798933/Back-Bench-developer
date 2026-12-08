@@ -939,18 +939,6 @@ window.addEventListener('load', initSkillGlobe);
 
     function matchAndRun(transcript) {
         setState(STATES.PROCESSING);
-        const cards = Array.from(document.querySelectorAll('.project-card'));
-        const matchedCard = cards.find((card) => {
-            const title = card.querySelector('h3')?.textContent?.toLowerCase().trim();
-            return title && title.split(/\s+/).some((w) => w.length > 3 && transcript.includes(w));
-        });
-
-        if (matchedCard) {
-            const title = matchedCard.querySelector('h3')?.textContent?.trim() || 'project';
-            matchedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            speakResponse('Opening ' + title + '.', true);
-            return true;
-        }
 
         const hasAliasMatch = (text, alias) => {
             const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -962,6 +950,20 @@ window.addEventListener('load', initSkillGlobe);
             executeCommand(matchedCmd);
             return true;
         }
+
+        const cards = Array.from(document.querySelectorAll('.project-card'));
+        const matchedCard = cards.find((card) => {
+            const title = card.querySelector('h3')?.textContent?.toLowerCase().trim();
+            return title && title.split(/[\s-]+/).some((w) => w.length > 3 && hasAliasMatch(transcript, w));
+        });
+
+        if (matchedCard) {
+            const title = matchedCard.querySelector('h3')?.textContent?.trim() || 'project';
+            matchedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            speakResponse('Opening ' + title + '.', true);
+            return true;
+        }
+
         return false;
     }
 
