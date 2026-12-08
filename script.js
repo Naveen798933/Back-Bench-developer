@@ -852,6 +852,7 @@ window.addEventListener('load', initSkillGlobe);
     }
 
     function enterAwakeWindow() {
+        if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
         setState(STATES.LISTENING, 'Listening...');
         voiceGuide?.classList.add('active');
         if (awakeTimer) clearTimeout(awakeTimer);
@@ -864,9 +865,16 @@ window.addEventListener('load', initSkillGlobe);
     }
 
     function speakResponse(text, keepListening = false) {
-        if (!text || !('speechSynthesis' in window)) return;
         const soundIcon = document.querySelector('#sound-toggle i');
-        if (soundIcon && soundIcon.classList.contains('fa-volume-xmark')) return;
+        const isMuted = soundIcon && soundIcon.classList.contains('fa-volume-xmark');
+        if (!text || !('speechSynthesis' in window) || isMuted) {
+            if (keepListening) {
+                enterAwakeWindow();
+            } else {
+                setState(wakeModeEnabled ? STATES.STANDBY : STATES.DISABLED);
+            }
+            return;
+        }
 
         window.speechSynthesis.cancel();
         isSpeaking = true;
@@ -934,19 +942,19 @@ window.addEventListener('load', initSkillGlobe);
         const cards = Array.from(document.querySelectorAll('.project-card'));
         const matchedCard = cards.find((card) => {
             const title = card.querySelector('h3')?.textContent?.toLowerCase().trim();
-            return title && title.split(/s+/).some((w) => w.length > 3 && transcript.includes(w));
+            return title && title.split(/\s+/).some((w) => w.length > 3 && transcript.includes(w));
         });
 
         if (matchedCard) {
             const title = matchedCard.querySelector('h3')?.textContent?.trim() || 'project';
             matchedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            speakResponse('Opening ' + title + '.');
+            speakResponse('Opening ' + title + '.', true);
             return true;
         }
 
         const hasAliasMatch = (text, alias) => {
             const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            return new RegExp(`\\b${escaped}\\b`, 'i').test(text);
+            return new RegExp(`\\b${escaped}s?\\b`, 'i').test(text);
         };
 
         const matchedCmd = COMMAND_REGISTRY.find((c) => c.aliases.some((a) => hasAliasMatch(transcript, a)));
@@ -1129,6 +1137,8 @@ window.addEventListener('load', initSkillGlobe);
                 setState(STATES.PERMISSION_REQUIRED);
             }
         }).catch(() => setState(STATES.PERMISSION_REQUIRED));
+    } else {
+        setState(STATES.PERMISSION_REQUIRED);
     }
 
     const unlockOnGesture = () => {
