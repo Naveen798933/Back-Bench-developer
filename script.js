@@ -1071,9 +1071,10 @@ window.addEventListener('load', initSkillGlobe);
     const WAKE_PHRASES = [
         'hey naveen', 'hey navin', 'hey naven', 'hey maven', 'hey navine',
         'hey novine', 'hey naveed', 'hey nameen', 'hey navene', 'hey naveena',
-        'hay naveen', 'hi naveen', 'hello naveen', 'yo naveen', 'a naveen',
-        'ok naveen', 'okay naveen', 'hey portfolio', 'naveen wake up', 'wake up'
+        'hay naveen', 'hi naveen', 'he naveen', 'hello naveen', 'yo naveen',
+        'a naveen', 'ok naveen', 'okay naveen', 'hey portfolio', 'naveen wake up', 'wake up'
     ];
+    const FUZZY_WAKE_RE = /\b(?:hey|hay|hi|he|hello|ok|okay|yo|a)\s+na[vwb][eiaouy]*[nm]a?\b/i;
 
     // --- Voice Model Manager (Real Browser TTS Voices) ---
     let availableVoices = [];
@@ -1191,6 +1192,7 @@ window.addEventListener('load', initSkillGlobe);
         { id: 'matrix', aliases: ['matrix', 'hacker', 'breach', 'enter the matrix'], msg: 'Matrix mode activated.', run: () => { if (typeof activateMatrixMode === 'function') activateMatrixMode(); } }
     ];
 
+    let micPermissionGranted = false;
     let state = STATES.INITIALIZING;
     let isRecognizing = false;
     let isSpeaking = false;
@@ -1275,7 +1277,7 @@ window.addEventListener('load', initSkillGlobe);
         const isMuted = soundIcon && soundIcon.classList.contains('fa-volume-xmark');
         if (!text || !('speechSynthesis' in window) || isMuted) {
             if (keepListening) enterAwakeWindow();
-            else setState(permDeniedPermanently ? STATES.ERROR : STATES.STANDBY);
+            else setState(permDeniedPermanently ? STATES.ERROR : (micPermissionGranted ? STATES.STANDBY : STATES.PERMISSION_REQUIRED));
             if (typeof onComplete === 'function') onComplete(false);
             return false;
         }
@@ -1283,9 +1285,7 @@ window.addEventListener('load', initSkillGlobe);
         if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
         try { window.speechSynthesis.cancel(); } catch (e) {}
 
-        isSpeaking = true;
-        setState(STATES.SPEAKING);
-
+        const prevState = state;
         const utterance = new SpeechSynthesisUtterance(text);
         const voice = getActiveVoice();
         if (voice) {
@@ -1300,28 +1300,46 @@ window.addEventListener('load', initSkillGlobe);
         let finished = false;
         let started = false;
         const maxDuration = Math.max(4500, Math.min(18000, text.length * 95));
+        let autoplayProbe = null;
 
         const finishSpeak = () => {
             if (finished) return;
             finished = true;
+            if (autoplayProbe) { clearTimeout(autoplayProbe); autoplayProbe = null; }
             if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+            const wasSpeaking = isSpeaking;
             isSpeaking = false;
-            speechCooldownUntil = Date.now() + 650;
+            if (wasSpeaking) speechCooldownUntil = Date.now() + 650;
+
             if (keepListening) {
                 enterAwakeWindow();
             } else if (state === STATES.SPEAKING) {
-                setState(permDeniedPermanently ? STATES.ERROR : STATES.STANDBY);
+                setState(permDeniedPermanently ? STATES.ERROR : (micPermissionGranted ? STATES.STANDBY : STATES.PERMISSION_REQUIRED));
             }
             if (typeof onComplete === 'function') onComplete(started);
-            if (!permDeniedPermanently && !isRecognizing && state !== STATES.ERROR && state !== STATES.SUSPENDED) {
+            if (micPermissionGranted && !permDeniedPermanently && !isRecognizing && state !== STATES.ERROR && state !== STATES.SUSPENDED) {
                 startRecognitionSafe();
             }
         };
 
-        utterance.onstart = () => { started = true; };
+        utterance.onstart = () => {
+            started = true;
+            if (autoplayProbe) { clearTimeout(autoplayProbe); autoplayProbe = null; }
+            isSpeaking = true;
+            setState(STATES.SPEAKING);
+            speakSafetyTimer = setTimeout(finishSpeak, maxDuration);
+        };
         utterance.onend = finishSpeak;
         utterance.onerror = () => finishSpeak();
-        speakSafetyTimer = setTimeout(finishSpeak, maxDuration);
+
+        // If browser blocks autoplay speech, fail fast in 350ms without locking state or mic!
+        autoplayProbe = setTimeout(() => {
+            if (!started && !finished) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+                if (state === STATES.SPEAKING) setState(prevState);
+                finishSpeak();
+            }
+        }, 350);
 
         try {
             window.speechSynthesis.speak(utterance);
@@ -1427,7 +1445,10 @@ window.addEventListener('load', initSkillGlobe);
     }
 
     function findWakeMatch(text) {
-        return WAKE_PHRASES.find((p) => hasAliasMatch(text, p)) || null;
+        const literal = WAKE_PHRASES.find((p) => hasAliasMatch(text, p));
+        if (literal) return literal;
+        const m = text.match(FUZZY_WAKE_RE);
+        return m ? m[0] : null;
     }
 
     function matchAndRun(transcript) {
@@ -1463,6 +1484,7 @@ window.addEventListener('load', initSkillGlobe);
 
     recognition.onstart = () => {
         isRecognizing = true;
+        micPermissionGranted = true;
         retryCount = 0;
         if (state === STATES.INITIALIZING || state === STATES.PERMISSION_REQUIRED || state === STATES.RECOVERING) {
             setState(STATES.STANDBY);
@@ -1603,12 +1625,10 @@ window.addEventListener('load', initSkillGlobe);
     });
 
     if (voiceBtn) {
-        voiceBtn.addEventListener('click', async (e) => {
+        voiceBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             if (state === STATES.ERROR || state === STATES.PERMISSION_REQUIRED || !isRecognizing) {
                 permDeniedPermanently = false;
-                const allowed = await requestMicPermission();
-                if (!allowed) return;
                 enterAwakeWindow();
                 startRecognitionSafe();
                 return;
@@ -1620,20 +1640,25 @@ window.addEventListener('load', initSkillGlobe);
     if (navigator.permissions?.query) {
         navigator.permissions.query({ name: 'microphone' }).then((res) => {
             if (res.state === 'granted') {
+                micPermissionGranted = true;
                 setState(STATES.STANDBY);
                 startRecognitionSafe();
             } else if (res.state === 'denied') {
+                micPermissionGranted = false;
                 permDeniedPermanently = true;
                 setState(STATES.ERROR);
             } else {
+                micPermissionGranted = false;
                 setState(STATES.PERMISSION_REQUIRED);
             }
             res.onchange = () => {
                 if (res.state === 'granted') {
+                    micPermissionGranted = true;
                     permDeniedPermanently = false;
                     setState(STATES.STANDBY);
                     startRecognitionSafe();
                 } else if (res.state === 'denied') {
+                    micPermissionGranted = false;
                     permDeniedPermanently = true;
                     setState(STATES.ERROR);
                     try { recognition.stop(); } catch (e) {}
@@ -1644,7 +1669,7 @@ window.addEventListener('load', initSkillGlobe);
         setState(STATES.PERMISSION_REQUIRED);
     }
 
-    // Automatic first-interaction unlock: arms welcome greeting + auto-wake without any manual button
+    // Automatic first-interaction unlock: runs synchronously in user gesture for Chrome/Safari
     let gestureHandled = false;
     const autoUnlockOnFirstGesture = (e) => {
         if (e.target?.closest?.('#sound-toggle')) return;
