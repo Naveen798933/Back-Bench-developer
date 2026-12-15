@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="styles.css?v=19">
+    <link rel="stylesheet" href="styles.css?v=20">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#00f2fe">
     <meta property="og:title" content="Naveen Kota | Full Stack Developer &amp; AI Enthusiast">
@@ -672,28 +672,35 @@
         <!-- Voice Control Feedback -->
         <div id="voice-feedback" class="glass-card" role="status" aria-live="polite">Listening...</div>
 
-        <!-- Voice Command Guide -->
+        <!-- Voice Command Guide & Voice Model Picker -->
         <div id="voice-guide" class="glass-card">
-            <h4>Voice Commands:</h4>
+            <div class="voice-guide-header">
+                <h4>Voice Assistant</h4>
+                <span id="voice-auto-status" class="voice-auto-pill">Auto-Wake ON</span>
+            </div>
+            <div class="voice-model-row">
+                <label for="voice-model-select">Voice Model</label>
+                <div class="voice-model-controls">
+                    <select id="voice-model-select" aria-label="Select voice model">
+                        <option value="auto">Auto (Best English)</option>
+                    </select>
+                    <button type="button" id="voice-preview-btn" class="voice-preview-btn" title="Preview Voice" aria-label="Preview selected voice">
+                        <i class="fa-solid fa-play"></i>
+                    </button>
+                </div>
+            </div>
             <ul>
+                <li>Say <strong>"Hey Naveen"</strong> anytime</li>
                 <li>"Who are you?" / "Show Skills"</li>
                 <li>"See Projects" / "Contact Me"</li>
                 <li>"Dark Mode" / "Light Mode"</li>
-                <li>"Scroll Down" / "Scroll Up"</li>
                 <li>"Open Search" / "Download CV"</li>
-                <li>"Help" / "Stop Listening"</li>
-                <li>Say "Hey Naveen ..." (Wake Mode)</li>
+                <li>"Switch Voice" / "Help"</li>
             </ul>
         </div>
 
-        <!-- Wake Word Toggle Button -->
-        <button id="wake-btn" class="icon-btn magnetic tip" data-tip="Wake Word (Hey Naveen)"
-            aria-label="Toggle Wake Word">
-            <i class="fa-solid fa-ear-listen"></i>
-        </button>
-
-        <!-- Voice Control Button -->
-        <button id="voice-btn" class="icon-btn magnetic tip" data-tip="Voice Control">
+        <!-- Voice Control Status / Mic Button -->
+        <button id="voice-btn" class="icon-btn magnetic tip" data-tip="Auto-Wake: Say 'Hey Naveen'" aria-label="Voice Assistant Status">
             <i class="fa-solid fa-microphone"></i>
             <span class="voice-status"></span>
         </button>
@@ -798,7 +805,7 @@
     <script defer src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
 
     <!-- Custom JS -->
-    <script defer src="script.js?v=19"></script>
+    <script defer src="script.js?v=20"></script>
 </body>
 
 </html>
