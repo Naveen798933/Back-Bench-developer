@@ -194,12 +194,40 @@ if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
     if (!prefersReducedMotion) {
         document.documentElement.classList.add('gsap-ready');
 
+        // Split Hero Title into Masked Characters for Text-Reveal Animation
+        const heroTitleEl = document.querySelector('.hero .hero-title');
+        if (heroTitleEl && !heroTitleEl.dataset.split) {
+            const rawText = heroTitleEl.textContent.trim();
+            heroTitleEl.dataset.split = 'true';
+            heroTitleEl.setAttribute('aria-label', rawText);
+            heroTitleEl.textContent = '';
+            Array.from(rawText).forEach((ch) => {
+                if (ch === ' ') {
+                    const sp = document.createElement('span');
+                    sp.className = 'char-space';
+                    sp.setAttribute('aria-hidden', 'true');
+                    sp.textContent = '\u00A0';
+                    heroTitleEl.appendChild(sp);
+                } else {
+                    const wrap = document.createElement('span');
+                    wrap.className = 'char-wrap';
+                    wrap.setAttribute('aria-hidden', 'true');
+                    const inner = document.createElement('span');
+                    inner.className = 'char';
+                    inner.textContent = ch;
+                    wrap.appendChild(inner);
+                    heroTitleEl.appendChild(wrap);
+                }
+            });
+        }
+
         // Orchestrated Navbar + Hero Entrance Timeline
         let heroPlayed = false;
         playHeroEntrance = () => {
             if (heroPlayed) return;
             heroPlayed = true;
 
+            const heroChars = document.querySelectorAll('.hero .hero-title .char');
             const heroTl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: 'transform,opacity' } });
             heroTl
                 .from('#navbar .logo, #navbar .nav-links li, #navbar .nav-actions > *', {
@@ -208,9 +236,23 @@ if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
                     duration: 0.55,
                     stagger: 0.05
                 })
-                .from('.hero .status-badge', { y: 20, opacity: 0, duration: 0.5 }, '-=0.3')
-                .from('.hero .hero-title', { y: 36, opacity: 0, duration: 0.8 }, '-=0.35')
-                .from('.hero .hero-subtitle', { y: 24, opacity: 0, duration: 0.6 }, '-=0.5')
+                .from('.hero .status-badge', { y: 20, opacity: 0, duration: 0.45 }, '-=0.3');
+
+            if (heroChars.length) {
+                heroTl.from(heroChars, {
+                    yPercent: 115,
+                    rotate: 6,
+                    opacity: 0,
+                    duration: 0.72,
+                    stagger: 0.04,
+                    ease: 'power4.out'
+                }, '-=0.3');
+            } else {
+                heroTl.from('.hero .hero-title', { y: 36, opacity: 0, duration: 0.8 }, '-=0.35');
+            }
+
+            heroTl
+                .from('.hero .hero-subtitle', { y: 24, opacity: 0, duration: 0.6 }, '-=0.45')
                 .from('.hero .hero-description', { y: 20, opacity: 0, duration: 0.55 }, '-=0.4')
                 .from('.hero .hero-buttons > *', { y: 18, opacity: 0, duration: 0.5, stagger: 0.08 }, '-=0.35')
                 .from('.hero .scroll-indicator', { y: 12, opacity: 0, duration: 0.5 }, '-=0.3')
@@ -1931,7 +1973,150 @@ if (
             }
         });
     }
+
+    // Hero Orbit Scroll-Driven Rotation Boost
+    const heroOrbit = document.querySelector('#home .hero-orbit');
+    if (heroOrbit) {
+        gsap.to(heroOrbit, {
+            rotation: 95,
+            scale: 1.08,
+            ease: 'none',
+            scrollTrigger: {
+                trigger: '#home',
+                start: 'top top',
+                end: 'bottom top',
+                scrub: 0.8
+            }
+        });
+    }
+
+    // About Portrait Clip-Path Curtain Reveal (motion-primitives media-reveal style)
+    const aboutInner = document.querySelector('#about .about-image-inner');
+    if (aboutInner) {
+        gsap.fromTo(
+            aboutInner,
+            { clipPath: 'inset(12% 0% 12% 0% round 20px)' },
+            {
+                clipPath: 'inset(0% 0% 0% 0% round 20px)',
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: '#about',
+                    start: 'top 80%',
+                    end: 'center 55%',
+                    scrub: 0.5
+                }
+            }
+        );
+    }
+
+    // Subtle Scroll-Scrubbed Scale Depth on Section Titles
+    gsap.utils.toArray('.section-title').forEach((title) => {
+        gsap.fromTo(
+            title,
+            { letterSpacing: '0.18em', opacity: 0.65 },
+            {
+                letterSpacing: '0.06em',
+                opacity: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: title,
+                    start: 'top 90%',
+                    end: 'top 58%',
+                    scrub: 0.5
+                }
+            }
+        );
+    });
 }
+
+// --- 31. Motion-Primitives Upgrades: Lenis Smooth Scroll, Spotlight Cards & Logo Scramble ---
+(function initMotionPrimitives() {
+    const isReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hasFinePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    // 1) Lenis Smooth Scroll synced with GSAP ScrollTrigger
+    let lenisInstance = null;
+    if (typeof Lenis !== 'undefined' && !isReduced) {
+        lenisInstance = new Lenis({
+            duration: 1.1,
+            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            smoothWheel: true,
+            touchMultiplier: 1.2
+        });
+        window.__lenis = lenisInstance;
+
+        if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+            lenisInstance.on('scroll', ScrollTrigger.update);
+            gsap.ticker.add((time) => {
+                lenisInstance.raf(time * 1000);
+            });
+            gsap.ticker.lagSmoothing(0);
+        } else {
+            const raf = (time) => {
+                lenisInstance.raf(time);
+                requestAnimationFrame(raf);
+            };
+            requestAnimationFrame(raf);
+        }
+
+        // Route in-page hash anchors through Lenis for buttery transitions
+        document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+            anchor.addEventListener('click', (e) => {
+                const targetId = anchor.getAttribute('href');
+                if (!targetId || targetId === '#') return;
+                const targetEl = document.querySelector(targetId);
+                if (!targetEl) return;
+                e.preventDefault();
+                lenisInstance.scrollTo(targetEl, { offset: -72, duration: 1.0 });
+            });
+        });
+    }
+
+    // 2) Spotlight Glow Cards (mouse-tracking radial glow, desktop fine pointer only)
+    if (hasFinePointer && !isReduced) {
+        const cards = document.querySelectorAll('.stat-card, .skill-card, .project-card, .timeline-content, .contact-card, .masonry-item');
+        cards.forEach((card) => {
+            card.classList.add('spotlight-card');
+            let spotRaf = null;
+            let sx = 0, sy = 0;
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                sx = e.clientX - rect.left;
+                sy = e.clientY - rect.top;
+                if (!spotRaf) {
+                    spotRaf = requestAnimationFrame(() => {
+                        card.style.setProperty('--spot-x', sx + 'px');
+                        card.style.setProperty('--spot-y', sy + 'px');
+                        spotRaf = null;
+                    });
+                }
+            }, { passive: true });
+        });
+    }
+
+    // 3) Cyber Text-Scramble Decode on Navbar Logo Hover
+    const logoText = document.querySelector('#navbar .logo .gradient-text');
+    if (logoText && hasFinePointer && !isReduced) {
+        const original = logoText.textContent.trim();
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let scrambleTimer = null;
+        logoText.parentElement?.addEventListener('mouseenter', () => {
+            let iter = 0;
+            clearInterval(scrambleTimer);
+            scrambleTimer = setInterval(() => {
+                logoText.textContent = original
+                    .split('')
+                    .map((c, idx) => (idx < iter ? original[idx] : chars[Math.floor(Math.random() * chars.length)]))
+                    .join('');
+                if (iter >= original.length) {
+                    clearInterval(scrambleTimer);
+                    logoText.textContent = original;
+                }
+                iter += 0.5;
+            }, 30);
+        });
+    }
+})();
 
 // --- 30. AI Portfolio Assistant (Local Knowledge Base) ---
 (function initAIChat() {
