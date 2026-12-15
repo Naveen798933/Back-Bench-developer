@@ -1299,7 +1299,7 @@ footer {
     display: flex;
     flex-direction: column;
     gap: 15px;
-    z-index: 99;
+    z-index: 9990;
     align-items: flex-end;
 }
 
@@ -1474,6 +1474,18 @@ footer {
 #voice-btn {
     position: relative;
     background: var(--glass-bg);
+}
+
+#wake-btn {
+    position: relative;
+    background: var(--glass-bg);
+    transition: border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+
+#wake-btn.listening {
+    border-color: var(--neon-blue);
+    color: var(--neon-blue);
+    box-shadow: 0 0 16px rgba(0, 242, 254, 0.45);
 }
 
 .voice-status {

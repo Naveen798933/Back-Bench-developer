@@ -1034,8 +1034,9 @@ window.addEventListener('load', initSkillGlobe);
     };
 
     const WAKE_PHRASES = [
-        'hey naveen', 'hey navin', 'hey naven', 'hey maven',
-        'ok naveen', 'hey portfolio', 'wake up'
+        'hey naveen', 'hey navin', 'hey naven', 'hey maven', 'hey navine',
+        'hey novine', 'hey naveed', 'hey nameen', 'hay naveen', 'hi naveen',
+        'a naveen', 'ok naveen', 'okay naveen', 'hey portfolio', 'wake up'
     ];
 
     const COMMAND_REGISTRY = [
@@ -1064,7 +1065,7 @@ window.addEventListener('load', initSkillGlobe);
     const recognition = new RecognitionProvider();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = 'en-US';
+    recognition.lang = 'en-IN';
 
     let state = STATES.INITIALIZING;
     let wakeModeEnabled = true;
@@ -1082,8 +1083,26 @@ window.addEventListener('load', initSkillGlobe);
     function setState(nextState, statusText) {
         state = nextState;
         const isListeningUI = nextState === STATES.LISTENING || nextState === STATES.WAKE_WORD_DETECTED || nextState === STATES.PROCESSING;
+        const isWakeActive = wakeModeEnabled && (
+            nextState === STATES.STANDBY ||
+            nextState === STATES.WAKE_WORD_DETECTED ||
+            nextState === STATES.LISTENING ||
+            nextState === STATES.PROCESSING ||
+            nextState === STATES.EXECUTING ||
+            nextState === STATES.SPEAKING ||
+            nextState === STATES.RECOVERING
+        );
         voiceBtn.classList.toggle('listening', isListeningUI);
-        if (wakeBtn) wakeBtn.classList.toggle('listening', wakeModeEnabled && nextState !== STATES.DISABLED && nextState !== STATES.ERROR);
+        if (wakeBtn) {
+            wakeBtn.classList.toggle('listening', isWakeActive);
+            if (isWakeActive) {
+                wakeBtn.setAttribute('data-tip', "Wake ON — Say 'Hey Naveen'");
+            } else if (nextState === STATES.PERMISSION_REQUIRED) {
+                wakeBtn.setAttribute('data-tip', "Click once to enable 'Hey Naveen'");
+            } else {
+                wakeBtn.setAttribute('data-tip', "Wake OFF — Click to enable");
+            }
+        }
         if (statusText && feedback) {
             feedback.textContent = statusText;
             feedback.classList.add('active');
@@ -1200,8 +1219,14 @@ window.addEventListener('load', initSkillGlobe);
 
         const matchedCmd = COMMAND_REGISTRY.find((c) => c.aliases.some((a) => hasAliasMatch(transcript, a)));
         if (matchedCmd) {
-            executeCommand(matchedCmd);
-            return true;
+            const isAboutOtherTopic =
+                matchedCmd.id === 'about' &&
+                /\babout\s+(?!you\b|yourself\b|naveen\b|me\b|section\b)\w+/i.test(transcript) &&
+                !hasAliasMatch(transcript, 'who are you');
+            if (!isAboutOtherTopic) {
+                executeCommand(matchedCmd);
+                return true;
+            }
         }
 
         const cards = Array.from(document.querySelectorAll('.project-card'));
@@ -1234,7 +1259,7 @@ window.addEventListener('load', initSkillGlobe);
         for (let i = event.resultIndex; i < event.results.length; i++) {
             transcript += event.results[i][0].transcript;
         }
-        transcript = transcript.toLowerCase().trim();
+        transcript = transcript.toLowerCase().replace(/[.,!?;:]+/g, ' ').replace(/\s+/g, ' ').trim();
         if (!transcript) return;
 
         const isFinal = event.results[event.results.length - 1].isFinal;
@@ -1352,19 +1377,20 @@ window.addEventListener('load', initSkillGlobe);
 
     if (wakeBtn) {
         wakeBtn.addEventListener('click', async () => {
-            if (!wakeModeEnabled) {
+            const needsStart = !wakeModeEnabled || state === STATES.PERMISSION_REQUIRED || state === STATES.ERROR || state === STATES.DISABLED;
+            if (needsStart) {
                 const allowed = await requestMicPermission();
                 if (!allowed) return;
                 wakeModeEnabled = true;
                 retryCount = 0;
-                setState(STATES.STANDBY, 'Wake mode ON: Say "Hey Naveen"');
+                setState(STATES.STANDBY, 'Wake mode ON — Say "Hey Naveen"');
                 scheduleHide(2500);
                 startRecognitionSafe();
             } else {
                 wakeModeEnabled = false;
                 clearTimers();
                 setState(STATES.DISABLED, 'Wake mode OFF');
-                recognition.stop();
+                try { recognition.stop(); } catch (e) {}
                 scheduleHide(1500);
             }
         });
@@ -2048,12 +2074,6 @@ if (
         if (!q) return;
         appendMsg(q, 'user');
         input.value = '';
-
-        const lower = q.toLowerCase();
-        const match = kb.find(item => item.keys.some(k => lower.includes(k)));
-        const reply = match
-            ? match.reply
-            : "I can answer questions about Naveen's skills, projects (Nexus, Nova, Sentient.js, Aegis), resume, or contact details!";
-        setTimeout(() => appendMsg(reply, 'bot'), 220);
+        setTimeout(() => appendMsg(findBestReply(q), 'bot'), 200);
     });
 })();
