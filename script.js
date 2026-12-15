@@ -3,11 +3,13 @@
    ========================================================================= */
 
 // --- 1. Preloader ---
+let playHeroEntrance = () => {};
 window.addEventListener('load', () => {
     const preloader = document.getElementById('preloader');
     if (preloader) {
         setTimeout(() => {
             preloader.style.opacity = '0';
+            playHeroEntrance();
             setTimeout(() => {
                 preloader.style.display = 'none';
                 // Start Typed Animation after load
@@ -15,6 +17,7 @@ window.addEventListener('load', () => {
             }, 800);
         }, 1500); // Minimum 1.5s loading for premium feel
     } else {
+        playHeroEntrance();
         initTyped();
     }
 
@@ -142,74 +145,251 @@ function initTyped() {
     });
 }
 
-// --- 7. GSAP ScrollTrigger Animations ---
+// --- 7. GSAP ScrollTrigger Animations (Unified & Conflict-Free) ---
+const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
     gsap.registerPlugin(ScrollTrigger);
 
-    // Fade Up Elements
-    gsap.utils.toArray('.reveal-up').forEach(elem => {
-        gsap.from(elem, {
-            scrollTrigger: {
-                trigger: elem,
-                start: "top 85%",
-                toggleActions: "play none none reverse"
-            },
-            y: 60,
-            opacity: 0,
-            duration: 1,
-            ease: "power3.out"
-        });
-    });
-
-    // Fade Left Elements
-    gsap.utils.toArray('.reveal-left').forEach(elem => {
-        gsap.from(elem, {
-            scrollTrigger: {
-                trigger: elem,
-                start: "top 85%",
-            },
-            x: -80,
-            opacity: 0,
-            duration: 1.2,
-            ease: "power3.out"
-        });
-    });
-
-    // Fade Right Elements
-    gsap.utils.toArray('.reveal-right').forEach(elem => {
-        gsap.from(elem, {
-            scrollTrigger: {
-                trigger: elem,
-                start: "top 85%",
-            },
-            x: 80,
-            opacity: 0,
-            duration: 1.2,
-            ease: "power3.out"
-        });
-    });
-
-    // Counters Animation
+    // Counters Animation (always update target values; animate only when motion allowed)
     const counters = document.querySelectorAll('.counter');
     counters.forEach(counter => {
+        const target = +counter.getAttribute('data-target');
+        if (prefersReducedMotion) {
+            counter.textContent = target;
+            return;
+        }
         ScrollTrigger.create({
             trigger: counter,
-            start: "top 90%",
+            start: 'top 90%',
             onEnter: () => {
-                const target = +counter.getAttribute('data-target');
-                gsap.to(counter, {
-                    innerHTML: target,
-                    duration: 2.5,
-                    snap: { innerHTML: 1 },
-                    ease: "power2.out",
-                    onUpdate: function() {
-                        counter.innerHTML = Math.round(this.targets()[0].innerHTML);
+                const state = { val: 0 };
+                gsap.to(state, {
+                    val: target,
+                    duration: 2,
+                    ease: 'power2.out',
+                    onUpdate: () => {
+                        counter.textContent = Math.round(state.val);
                     }
                 });
             },
             once: true
         });
     });
+
+    if (!prefersReducedMotion) {
+        document.documentElement.classList.add('gsap-ready');
+
+        // Orchestrated Navbar + Hero Entrance Timeline
+        let heroPlayed = false;
+        playHeroEntrance = () => {
+            if (heroPlayed) return;
+            heroPlayed = true;
+
+            const heroTl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: 'transform,opacity' } });
+            heroTl
+                .from('#navbar .logo, #navbar .nav-links li, #navbar .nav-actions > *', {
+                    y: -18,
+                    opacity: 0,
+                    duration: 0.55,
+                    stagger: 0.05
+                })
+                .from('.hero .status-badge', { y: 20, opacity: 0, duration: 0.5 }, '-=0.3')
+                .from('.hero .hero-title', { y: 36, opacity: 0, duration: 0.8 }, '-=0.35')
+                .from('.hero .hero-subtitle', { y: 24, opacity: 0, duration: 0.6 }, '-=0.5')
+                .from('.hero .hero-description', { y: 20, opacity: 0, duration: 0.55 }, '-=0.4')
+                .from('.hero .hero-buttons > *', { y: 18, opacity: 0, duration: 0.5, stagger: 0.08 }, '-=0.35')
+                .from('.hero .scroll-indicator', { y: 12, opacity: 0, duration: 0.5 }, '-=0.3')
+                .from('.tech-marquee-wrapper', { opacity: 0, y: 16, duration: 0.6 }, '-=0.4');
+        };
+
+        // Fallback if preloader isn't present or load event is delayed
+        setTimeout(() => {
+            const preloader = document.getElementById('preloader');
+            if (!preloader || preloader.style.display === 'none') {
+                playHeroEntrance();
+            }
+        }, 2500);
+
+        // Hero Scroll Parallax
+        const heroSection = document.querySelector('#home.hero');
+        if (heroSection) {
+            gsap.to('#home .hero-content', {
+                y: -70,
+                opacity: 0.15,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: heroSection,
+                    start: 'top top',
+                    end: 'bottom top',
+                    scrub: true
+                }
+            });
+            gsap.to('#home .scroll-indicator', {
+                opacity: 0,
+                y: 20,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: heroSection,
+                    start: '10% top',
+                    end: '45% top',
+                    scrub: true
+                }
+            });
+        }
+
+        // Generic Scroll Reveals (excluding elements with dedicated staggered timelines)
+        gsap.utils.toArray('.reveal-up:not(.project-card):not(.masonry-grid):not(.terminal-window):not(.skills-grid)').forEach(elem => {
+            gsap.from(elem, {
+                scrollTrigger: {
+                    trigger: elem,
+                    start: 'top 86%',
+                    once: true
+                },
+                y: 44,
+                opacity: 0,
+                duration: 0.85,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity'
+            });
+        });
+
+        gsap.utils.toArray('.reveal-left').forEach(elem => {
+            gsap.from(elem, {
+                scrollTrigger: {
+                    trigger: elem,
+                    start: 'top 85%',
+                    once: true
+                },
+                x: -60,
+                opacity: 0,
+                duration: 0.95,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity'
+            });
+        });
+
+        gsap.utils.toArray('.reveal-right').forEach(elem => {
+            gsap.from(elem, {
+                scrollTrigger: {
+                    trigger: elem,
+                    start: 'top 85%',
+                    once: true
+                },
+                x: 60,
+                opacity: 0,
+                duration: 0.95,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity'
+            });
+        });
+
+        // About Info Grid Stagger
+        const infoGrid = document.querySelector('#about .info-grid');
+        if (infoGrid) {
+            gsap.from('#about .info-item', {
+                scrollTrigger: {
+                    trigger: infoGrid,
+                    start: 'top 88%',
+                    once: true
+                },
+                y: 20,
+                opacity: 0,
+                duration: 0.6,
+                stagger: 0.1,
+                ease: 'power2.out',
+                clearProps: 'transform,opacity'
+            });
+        }
+
+        // Stats Cards Stagger
+        const statsSection = document.querySelector('#stats');
+        if (statsSection) {
+            gsap.from('#stats .stat-card', {
+                scrollTrigger: {
+                    trigger: statsSection,
+                    start: 'top 84%',
+                    once: true
+                },
+                y: 32,
+                scale: 0.94,
+                opacity: 0,
+                duration: 0.7,
+                stagger: 0.1,
+                ease: 'back.out(1.4)',
+                clearProps: 'transform,opacity'
+            });
+        }
+
+        // Skills Cards Stagger + Auto-Filling Progress Bars on Scroll
+        const skillsGrid = document.querySelector('.skills-grid');
+        if (skillsGrid) {
+            gsap.from('.skills-grid .skill-card', {
+                scrollTrigger: {
+                    trigger: skillsGrid,
+                    start: 'top 84%',
+                    once: true
+                },
+                y: 30,
+                opacity: 0,
+                duration: 0.65,
+                stagger: 0.07,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity'
+            });
+
+            gsap.to('.skills-grid .skill-level', {
+                scrollTrigger: {
+                    trigger: skillsGrid,
+                    start: 'top 80%',
+                    once: true
+                },
+                scaleX: 1,
+                duration: 1.1,
+                stagger: 0.08,
+                ease: 'power3.out'
+            });
+        }
+
+        // Experience Timeline Scrub Progress Line + Dot Pop-In
+        const timeline = document.querySelector('#experience .timeline');
+        if (timeline) {
+            gsap.fromTo(
+                timeline,
+                { '--timeline-progress': 0 },
+                {
+                    '--timeline-progress': 1,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: timeline,
+                        start: 'top 78%',
+                        end: 'bottom 70%',
+                        scrub: 0.4
+                    }
+                }
+            );
+
+            gsap.utils.toArray('#experience .timeline-dot').forEach(dot => {
+                gsap.from(dot, {
+                    scrollTrigger: {
+                        trigger: dot,
+                        start: 'top 84%',
+                        once: true
+                    },
+                    scale: 0,
+                    opacity: 0,
+                    duration: 0.5,
+                    ease: 'back.out(2.2)',
+                    clearProps: 'transform,opacity'
+                });
+            });
+        }
+
+        // Refresh ScrollTrigger positions once all assets & fonts settle
+        window.addEventListener('load', () => ScrollTrigger.refresh());
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => ScrollTrigger.refresh());
+        }
+    }
 }
 
 // --- 8. Vanilla Tilt ---
@@ -1500,7 +1680,7 @@ fetch('https://api.github.com/users/Naveen798933')
 if (
     typeof gsap !== 'undefined' &&
     typeof ScrollTrigger !== 'undefined' &&
-    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    !prefersReducedMotion
 ) {
     const projectGrid = document.querySelector('.projects-grid');
     if (projectGrid) {
@@ -1510,11 +1690,12 @@ if (
                 start: 'top 82%',
                 once: true
             },
-            y: 40,
+            y: 44,
             opacity: 0,
             duration: 0.75,
-            stagger: 0.12,
-            ease: 'power3.out'
+            stagger: 0.1,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity'
         });
     }
 
@@ -1527,10 +1708,46 @@ if (
                 once: true
             },
             scale: 0.92,
+            y: 24,
             opacity: 0,
             duration: 0.65,
-            stagger: 0.1,
-            ease: 'back.out(1.4)'
+            stagger: 0.09,
+            ease: 'back.out(1.4)',
+            clearProps: 'transform,opacity'
+        });
+    }
+
+    const terminalWin = document.querySelector('.terminal-window');
+    if (terminalWin) {
+        gsap.from(terminalWin, {
+            scrollTrigger: {
+                trigger: terminalWin,
+                start: 'top 85%',
+                once: true
+            },
+            y: 34,
+            scale: 0.96,
+            opacity: 0,
+            duration: 0.75,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity'
+        });
+    }
+
+    const contactCards = document.querySelector('.contact-cards');
+    if (contactCards) {
+        gsap.from('.contact-cards .contact-card', {
+            scrollTrigger: {
+                trigger: contactCards,
+                start: 'top 86%',
+                once: true
+            },
+            y: 26,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.12,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity'
         });
     }
 }
