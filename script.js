@@ -2,7 +2,8 @@
    Naveen Kota | Ultra Premium Developer Portfolio JS
    ========================================================================= */
 
-// --- 1. Preloader ---
+// --- 1. Preloader & Global Motion Preference ---
+const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let playHeroEntrance = () => {};
 window.addEventListener('load', () => {
     const preloader = document.getElementById('preloader');
@@ -10,11 +11,10 @@ window.addEventListener('load', () => {
         setTimeout(() => {
             preloader.style.opacity = '0';
             playHeroEntrance();
+            initTyped();
             window.__triggerVoiceWelcome?.();
             setTimeout(() => {
                 preloader.style.display = 'none';
-                // Start Typed Animation after load
-                initTyped();
             }, 800);
         }, 1500); // Minimum 1.5s loading for premium feel
     } else {
@@ -30,47 +30,60 @@ window.addEventListener('load', () => {
     }
 });
 
-// --- 2. Custom Cursor (GPU-composited, zero setTimeout storms) ---
+// --- 2. Unified Delegated Interaction Effects (Cursor, Glow & Sound) ---
 const cursor = document.querySelector('.cursor');
 const follower = document.querySelector('.cursor-follower');
+const ambientGlow = document.getElementById('ambient-glow');
 const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+const INTERACTABLE_SELECTOR = 'a, button, .tilt-card, .image-hover, input, textarea';
 
-if (cursor && follower && finePointer) {
-    let targetX = -100, targetY = -100;
-    let curX = -100, curY = -100;
-    let cursorRaf = null;
+let lastHoverTarget = null;
+document.addEventListener('mouseover', (e) => {
+    const el = e.target?.closest?.(INTERACTABLE_SELECTOR);
+    if (!el || el === lastHoverTarget) return;
+    lastHoverTarget = el;
+    if (cursor && finePointer) cursor.classList.add('hovered');
+    if (ambientGlow && finePointer && !prefersReducedMotion) ambientGlow.style.opacity = '1';
+    if (typeof playHoverSound === 'function') playHoverSound();
+}, { passive: true });
 
-    const updateCursor = () => {
-        curX += (targetX - curX) * 0.22;
-        curY += (targetY - curY) * 0.22;
-        cursor.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%)`;
-        follower.style.transform = `translate3d(${curX}px, ${curY}px, 0) translate(-50%, -50%)`;
-        if (Math.abs(targetX - curX) > 0.2 || Math.abs(targetY - curY) > 0.2) {
-            cursorRaf = requestAnimationFrame(updateCursor);
-        } else {
-            cursorRaf = null;
-        }
-    };
+document.addEventListener('mouseout', (e) => {
+    if (!lastHoverTarget) return;
+    const related = e.relatedTarget?.closest?.(INTERACTABLE_SELECTOR);
+    if (related === lastHoverTarget) return;
+    lastHoverTarget = null;
+    if (cursor && finePointer) cursor.classList.remove('hovered');
+    if (ambientGlow && finePointer && !prefersReducedMotion) ambientGlow.style.opacity = '0.85';
+}, { passive: true });
 
-    document.addEventListener('mousemove', (e) => {
-        targetX = e.clientX;
-        targetY = e.clientY;
-        if (!cursorRaf) cursorRaf = requestAnimationFrame(updateCursor);
-    }, { passive: true });
-
-    const interactables = document.querySelectorAll('a, button, .tilt-card, .image-hover, input, textarea');
-    interactables.forEach(el => {
-        el.addEventListener('mouseenter', () => cursor.classList.add('hovered'));
-        el.addEventListener('mouseleave', () => cursor.classList.remove('hovered'));
-    });
-}
-
-// --- 3. Scroll Progress & Navbar sticky (passive + rAF + cached scrollHeight) ---
+// --- 3. Scroll Progress, Navbar Sticky & Smooth Scroll Helper ---
 const navbar = document.getElementById('navbar');
 const scrollProgress = document.getElementById('scroll-progress');
 const cursorRing = document.querySelector('.cursor-ring');
+const scrollTopBtn = document.getElementById('scroll-top');
 let cachedMaxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 1);
 let scrollTicking = false;
+window.__scrollNorm = 0;
+
+function smoothScrollTo(target, offset = -72) {
+    if (window.__lenis) {
+        if (typeof target === 'number') {
+            window.__lenis.scrollTo(target, { duration: 0.9 });
+            return;
+        }
+        const el = typeof target === 'string' ? document.querySelector(target) : target;
+        if (el) {
+            window.__lenis.scrollTo(el, { offset, duration: 0.9 });
+            return;
+        }
+    }
+    if (typeof target === 'number') {
+        window.scrollTo({ top: target, behavior: 'smooth' });
+        return;
+    }
+    const el = typeof target === 'string' ? document.querySelector(target) : target;
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 const refreshMaxScroll = () => {
     cachedMaxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 1);
@@ -84,18 +97,27 @@ window.addEventListener('scroll', () => {
     requestAnimationFrame(() => {
         const y = window.scrollY;
         if (navbar) navbar.classList.toggle('scrolled', y > 50);
-        const progress = Math.min((y / cachedMaxScroll) * 100, 100);
-        if (scrollProgress) scrollProgress.style.width = progress + '%';
-        if (cursorRing) cursorRing.style.strokeDashoffset = 283 - (283 * progress / 100);
+        if (scrollTopBtn) scrollTopBtn.classList.toggle('visible', y > 600);
+        const ratio = Math.min(Math.max(y / cachedMaxScroll, 0), 1);
+        window.__scrollNorm = ratio;
+        if (scrollProgress) scrollProgress.style.transform = `scaleX(${ratio})`;
+        if (cursorRing) cursorRing.style.strokeDashoffset = 283 - (283 * ratio);
         scrollTicking = false;
     });
 }, { passive: true });
+
+if (scrollTopBtn) {
+    scrollTopBtn.addEventListener('click', () => smoothScrollTo(0));
+}
 
 // --- 4. Dark/Light Theme Toggle ---
 const themeBtn = document.getElementById('theme-toggle');
 const body = document.body;
 
 function applyTheme(isLight) {
+    body.classList.remove('matrix-mode');
+    document.documentElement.style.removeProperty('--neon-blue');
+    document.documentElement.style.removeProperty('--neon-purple');
     body.classList.toggle('light-theme', isLight);
     body.classList.toggle('dark-theme', !isLight);
     const icon = themeBtn ? themeBtn.querySelector('i') : null;
@@ -103,8 +125,13 @@ function applyTheme(isLight) {
         icon.classList.toggle('fa-sun', isLight);
         icon.classList.toggle('fa-moon', !isLight);
     }
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', isLight ? '#0284c7' : '#00f2fe');
     if (window.mesh) {
-        window.mesh.material.color.setHex(isLight ? 0x333333 : 0x00f2fe);
+        window.mesh.material.color.setHex(isLight ? 0x0369a1 : 0x00f2fe);
+    }
+    if (typeof window.__refreshSkillGlobeTheme === 'function') {
+        window.__refreshSkillGlobeTheme(isLight);
     }
 }
 
@@ -129,25 +156,43 @@ if (themeBtn) {
     });
 }
 
-// --- 5. Mobile Menu ---
+// --- 5. Mobile Menu & Drawer Actions ---
 const hamburger = document.querySelector('.hamburger');
 const navLinks = document.querySelector('.nav-links');
 
+function closeMobileNav() {
+    if (!navLinks || !hamburger) return;
+    navLinks.classList.remove('active');
+    hamburger.classList.remove('active');
+    hamburger.setAttribute('aria-expanded', 'false');
+}
+
 if (hamburger && navLinks) {
     hamburger.addEventListener('click', () => {
-        navLinks.classList.toggle('active');
+        const isOpen = navLinks.classList.toggle('active');
+        hamburger.classList.toggle('active', isOpen);
+        hamburger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     });
     navLinks.querySelectorAll('a').forEach(link => {
-        link.addEventListener('click', () => {
-            navLinks.classList.remove('active');
+        link.addEventListener('click', closeMobileNav);
+    });
+    navLinks.querySelectorAll('[data-proxy-click]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const sel = btn.getAttribute('data-proxy-click');
+            closeMobileNav();
+            document.querySelector(sel)?.click();
         });
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && navLinks.classList.contains('active')) closeMobileNav();
     });
 }
 
 // --- 6. Typed.js Initialization ---
+let typedInstance = null;
 function initTyped() {
-    if (typeof Typed === 'undefined' || !document.getElementById('typed-text')) return;
-    new Typed('#typed-text', {
+    if (typedInstance || typeof Typed === 'undefined' || !document.getElementById('typed-text')) return;
+    typedInstance = new Typed('#typed-text', {
         strings: [
             'I build premium digital experiences.',
             'I engineer scalable web architectures.',
@@ -163,7 +208,6 @@ function initTyped() {
 }
 
 // --- 7. GSAP ScrollTrigger Animations (Unified & Conflict-Free) ---
-const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
     gsap.registerPlugin(ScrollTrigger);
 
@@ -495,11 +539,11 @@ const initThreeJS = () => {
     // Renderer (optimized for smooth 60fps on laptops & mobile)
     const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: false, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
 
     // Particles Geometry
     const particlesGeometry = new THREE.BufferGeometry();
-    const particlesCount = window.innerWidth > 768 ? 900 : 350;
+    const particlesCount = window.innerWidth > 768 ? 720 : 240;
     
     const posArray = new Float32Array(particlesCount * 3);
     for(let i = 0; i < particlesCount * 3; i++) {
@@ -510,9 +554,10 @@ const initThreeJS = () => {
     particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
     
     // Material
+    const isLightInit = document.body.classList.contains('light-theme');
     const material = new THREE.PointsMaterial({
         size: 0.11,
-        color: 0x00f2fe,
+        color: isLightInit ? 0x0369a1 : 0x00f2fe,
         transparent: true,
         opacity: 0.85,
         blending: THREE.AdditiveBlending
@@ -522,16 +567,9 @@ const initThreeJS = () => {
     const particlesMesh = new THREE.Points(particlesGeometry, material);
     scene.add(particlesMesh);
     
-    // Mouse Interaction
-    let mouseX = 0;
-    let mouseY = 0;
-    
-    document.addEventListener('mousemove', (event) => {
-        mouseX = event.clientX / window.innerWidth - 0.5;
-        mouseY = event.clientY / window.innerHeight - 0.5;
-    });
+    // Mouse & Cursor Controller (single consolidated listener across cursor, ambient glow & Three.js)
+    window.__sceneMouse = { nx: 0, ny: 0 };
 
-    // Animation Loop (visibility-aware & reduced-motion friendly)
     const clock = new THREE.Clock();
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let rafId = null;
@@ -544,14 +582,11 @@ const initThreeJS = () => {
         const elapsedTime = clock.getElapsedTime();
         if (!reduceMotion) {
             rafId = requestAnimationFrame(animate);
-            particlesMesh.rotation.y = elapsedTime * 0.09;
-            particlesMesh.rotation.x = Math.sin(elapsedTime * 0.25) * 0.12 + elapsedTime * 0.025;
-            particlesMesh.position.x += (mouseX * 7 - particlesMesh.position.x) * 0.06;
-            particlesMesh.position.y += (-mouseY * 7 - particlesMesh.position.y) * 0.06;
-            const pulse = 1 + Math.sin(elapsedTime * 0.9) * 0.04;
-            particlesMesh.scale.set(pulse, pulse, pulse);
-            const scrollNorm = Math.min(window.scrollY / cachedMaxScroll, 1);
-            const targetZ = 30 - scrollNorm * 8;
+            particlesMesh.rotation.y = elapsedTime * 0.08;
+            particlesMesh.rotation.x = Math.sin(elapsedTime * 0.25) * 0.1 + elapsedTime * 0.02;
+            particlesMesh.position.x += (window.__sceneMouse.nx * 7 - particlesMesh.position.x) * 0.06;
+            particlesMesh.position.y += (-window.__sceneMouse.ny * 7 - particlesMesh.position.y) * 0.06;
+            const targetZ = 30 - (window.__scrollNorm || 0) * 8;
             camera.position.z += (targetZ - camera.position.z) * 0.05;
         }
         renderer.render(scene, camera);
@@ -666,60 +701,36 @@ if(contactForm) {
     });
 }
 
-// --- 13. Ambient Glow Tracker (GPU-composited translate3d, zero layout thrash) ---
-const ambientGlow = document.getElementById('ambient-glow');
-if (ambientGlow && finePointer && !prefersReducedMotion) {
-    let gx = window.innerWidth / 2;
-    let gy = window.innerHeight / 2;
-    let glowScale = 1;
-    let glowRaf = null;
+// --- 13. Consolidated Pointer Tracker (Custom Cursor, Ambient Glow & Three.js Parallax) ---
+window.__sceneMouse = window.__sceneMouse || { nx: 0, ny: 0 };
+if (finePointer && !prefersReducedMotion) {
+    let targetX = -100, targetY = -100;
+    let curX = -100, curY = -100;
+    let pointerRaf = null;
 
-    const drawGlow = () => {
-        ambientGlow.style.transform = `translate3d(${gx}px, ${gy}px, 0) translate(-50%, -50%) scale(${glowScale})`;
-        glowRaf = null;
+    const tickPointer = () => {
+        curX += (targetX - curX) * 0.22;
+        curY += (targetY - curY) * 0.22;
+        if (cursor) cursor.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%)`;
+        if (follower) follower.style.transform = `translate3d(${curX}px, ${curY}px, 0) translate(-50%, -50%)`;
+        if (ambientGlow) ambientGlow.style.transform = `translate3d(${curX}px, ${curY}px, 0) translate(-50%, -50%)`;
+        if (Math.abs(targetX - curX) > 0.25 || Math.abs(targetY - curY) > 0.25) {
+            pointerRaf = requestAnimationFrame(tickPointer);
+        } else {
+            pointerRaf = null;
+        }
     };
 
     document.addEventListener('mousemove', (e) => {
-        gx = e.clientX;
-        gy = e.clientY;
-        if (!glowRaf) glowRaf = requestAnimationFrame(drawGlow);
+        targetX = e.clientX;
+        targetY = e.clientY;
+        window.__sceneMouse.nx = e.clientX / window.innerWidth - 0.5;
+        window.__sceneMouse.ny = e.clientY / window.innerHeight - 0.5;
+        if (!pointerRaf) pointerRaf = requestAnimationFrame(tickPointer);
     }, { passive: true });
-
-    const interactables = document.querySelectorAll('a, button, .tilt-card');
-    interactables.forEach(el => {
-        el.addEventListener('mouseenter', () => {
-            glowScale = 1.28;
-            ambientGlow.style.opacity = '1';
-            if (!glowRaf) glowRaf = requestAnimationFrame(drawGlow);
-        });
-        el.addEventListener('mouseleave', () => {
-            glowScale = 1;
-            ambientGlow.style.opacity = '0.85';
-            if (!glowRaf) glowRaf = requestAnimationFrame(drawGlow);
-        });
-    });
 }
 
-// --- 14. Scroll to Top Button ---
-const scrollTopBtn = document.getElementById('scroll-top');
-if (scrollTopBtn) {
-    window.addEventListener('scroll', () => {
-        if (window.scrollY > 600) {
-            scrollTopBtn.classList.add('visible');
-        } else {
-            scrollTopBtn.classList.remove('visible');
-        }
-    });
-
-    scrollTopBtn.addEventListener('click', () => {
-        window.scrollTo({
-            top: 0,
-            behavior: 'smooth'
-        });
-    });
-}
-
-// --- 15. Futuristic UI UX Sounds ---
+// --- 14. Futuristic UI UX Sounds ---
 let audioCtx = null;
 let soundEnabled = true;
 try {
@@ -755,13 +766,7 @@ function playHoverSound() {
     }
 }
 
-// Attach to interactables
-const soundBtns = document.querySelectorAll('a, button, .tilt-card');
-soundBtns.forEach(btn => {
-    btn.addEventListener('mouseenter', playHoverSound);
-});
-
-// --- 16. Secret Matrix Code Easter Egg ---
+// --- 15. Secret Matrix Code Easter Egg (Toggleable) ---
 let secretCode = ['m', 'a', 't', 'r', 'i', 'x'];
 let secretPosition = 0;
 document.addEventListener('keydown', (e) => {
@@ -781,18 +786,25 @@ document.addEventListener('keydown', (e) => {
 });
 
 function activateMatrixMode() {
-    document.body.classList.add('matrix-mode');
-    if(window.mesh) {
-        window.mesh.material.color.setHex(0x00ff00);
+    const isNowMatrix = document.body.classList.toggle('matrix-mode');
+    if (isNowMatrix) {
+        if (window.mesh) window.mesh.material.color.setHex(0x00ff00);
+        document.documentElement.style.setProperty('--neon-blue', '#00ff00');
+        document.documentElement.style.setProperty('--neon-purple', '#008f11');
+        if (typeof showToast === 'function') showToast('SYSTEM BREACHED: Welcome to the Matrix.');
+    } else {
+        applyTheme(document.body.classList.contains('light-theme'));
+        if (typeof showToast === 'function') showToast('Matrix Mode disabled.');
     }
-    document.documentElement.style.setProperty('--neon-blue', '#00ff00');
-    document.documentElement.style.setProperty('--neon-purple', '#003300');
-    if (typeof showToast === 'function') showToast("SYSTEM BREACHED: Welcome to the Matrix.");
 }
 
 // --- 17. Developer Terminal Logic ---
 const termInput = document.getElementById('terminal-input');
 const termOutput = document.getElementById('term-output');
+const termBodyEl = document.getElementById('terminal-body');
+if (termBodyEl && termInput) {
+    termBodyEl.addEventListener('click', () => termInput.focus());
+}
 
 function escapeHtml(str) {
     return str
@@ -804,7 +816,7 @@ function escapeHtml(str) {
 }
 
 if (termInput && termOutput) {
-    const termCommands = ['help', 'whoami', 'skills', 'projects', 'contact', 'resume', 'theme', 'voice', 'date', 'clear'];
+    const termCommands = ['help', 'whoami', 'about', 'skills', 'experience', 'projects', 'achievements', 'contact', 'resume', 'theme', 'matrix', 'voice', 'date', 'clear'];
     const termHistory = [];
     let historyIdx = -1;
 
@@ -841,42 +853,45 @@ if (termInput && termOutput) {
             }
             this.value = '';
 
-            // Print the command
-            termOutput.innerHTML += `<p class="term-line"><span class="term-user">naveen@linux:~$</span> ${safeCmd}</p>`;
+            let outHtml = `<p class="term-line"><span class="term-user">naveen@linux:~$</span> ${safeCmd}</p>`;
 
-            // Handle commands
             if (cmd === 'help') {
-                termOutput.innerHTML += `<p class="term-line">> Available commands: <span class="term-highlight">${termCommands.join(', ')}</span></p>`;
-            } else if (cmd === 'whoami') {
-                termOutput.innerHTML += `<p class="term-line">> Naveen Kota - Full Stack Web Developer & AI Enthusiast from India.</p>`;
+                outHtml += `<p class="term-line">> Available commands: <span class="term-highlight">${termCommands.join(', ')}</span></p>`;
+            } else if (cmd === 'whoami' || cmd === 'about') {
+                outHtml += `<p class="term-line">> Naveen Kota - Full Stack Web Developer & AI Enthusiast from Vijayawada, India.</p>`;
             } else if (cmd === 'skills') {
-                termOutput.innerHTML += `<p class="term-line">> [React, Node.js, Python, Three.js, Firebase, Java, Spring Boot, Crypto]</p>`;
+                outHtml += `<p class="term-line">> [HTML5, CSS3, JavaScript, React, Node.js, Python, Three.js, GSAP, Firebase, Java, Spring Boot, AWS, TensorFlow]</p>`;
+            } else if (cmd === 'experience') {
+                outHtml += `<p class="term-line">> 1. Web Developer Intern @ Cognifyz Technologies<br>> 2. Web Developer Intern @ BIST Technologies<br>> 3. AI Workshop Participant @ BE10X</p>`;
             } else if (cmd === 'projects') {
-                termOutput.innerHTML += `<p class="term-line">> 1. Nexus (AI Web Builder)<br>> 2. Nova (Real-Time IDE)<br>> 3. Sentient.js (Emotion Engine)<br>> 4. Aegis (Decentralized Vault)</p>`;
+                outHtml += `<p class="term-line">> 1. Nexus (AI Web Builder)<br>> 2. Nova (Real-Time IDE)<br>> 3. Sentient.js (Emotion Engine)<br>> 4. Aegis (Decentralized Vault)<br>> 5. SEELAM GROUP (Apex Constructions)<br>> 6. Sky-High Academy</p>`;
+            } else if (cmd === 'achievements' || cmd === 'stats') {
+                outHtml += `<p class="term-line">> 1,000+ Hours Coded | 25+ Projects Built | 50+ Technologies Explored | 100% Self-Taught</p>`;
             } else if (cmd === 'contact') {
-                termOutput.innerHTML += `<p class="term-line">> Email: naveenkota68@gmail.com | WhatsApp: +91 7989335769</p>`;
+                outHtml += `<p class="term-line">> Email: naveenkota68@gmail.com | WhatsApp: +91 7989335769</p>`;
             } else if (cmd === 'resume') {
                 document.querySelector('.resume-btn')?.click();
-                termOutput.innerHTML += `<p class="term-line">> Opening Resume preview...</p>`;
+                outHtml += `<p class="term-line">> Opening Resume preview...</p>`;
             } else if (cmd === 'theme') {
                 document.getElementById('theme-toggle')?.click();
-                termOutput.innerHTML += `<p class="term-line">> Toggled color theme.</p>`;
+                outHtml += `<p class="term-line">> Toggled color theme.</p>`;
+            } else if (cmd === 'matrix') {
+                activateMatrixMode();
+                outHtml += `<p class="term-line">> Toggled Matrix visual override.</p>`;
             } else if (cmd === 'voice') {
                 document.getElementById('voice-btn')?.click();
-                termOutput.innerHTML += `<p class="term-line">> Triggered voice control.</p>`;
+                outHtml += `<p class="term-line">> Triggered voice control.</p>`;
             } else if (cmd === 'date') {
-                termOutput.innerHTML += `<p class="term-line">> ${escapeHtml(new Date().toLocaleString())}</p>`;
+                outHtml += `<p class="term-line">> ${escapeHtml(new Date().toLocaleString())}</p>`;
             } else if (cmd === 'clear') {
                 termOutput.innerHTML = '';
+                outHtml = '';
             } else if (cmd !== '') {
-                termOutput.innerHTML += `<p class="term-line">> Command not found: ${safeCmd}. Type 'help' for available commands.</p>`;
+                outHtml += `<p class="term-line">> Command not found: ${safeCmd}. Type 'help' for available commands.</p>`;
             }
 
-            // Auto scroll to bottom
-            const terminalBody = document.getElementById('terminal-body');
-            if (terminalBody) {
-                terminalBody.scrollTop = terminalBody.scrollHeight;
-            }
+            if (outHtml) termOutput.insertAdjacentHTML('beforeend', outHtml);
+            if (termBodyEl) termBodyEl.scrollTop = termBodyEl.scrollHeight;
         }
     });
 }
@@ -976,7 +991,9 @@ function initSkillGlobe() {
     scene.add(group);
 
     const skills = ['React', 'Node.js', 'Python', 'Three.js', 'Firebase', 'Java', 'MongoDB', 'AWS', 'TensorFlow', 'GSAP', 'Next.js', 'Docker'];
-    
+    const spriteMats = [];
+    const initLight = document.body.classList.contains('light-theme');
+
     skills.forEach((skill, i) => {
         const phi = Math.acos(-1 + (2 * i) / skills.length);
         const theta = Math.sqrt(skills.length * Math.PI) * phi;
@@ -988,11 +1005,16 @@ function initSkillGlobe() {
         ctx.font = 'bold 28px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#00f2fe';
+        ctx.fillStyle = '#ffffff';
         ctx.fillText(skill, 128, 32);
 
         const texture = new THREE.CanvasTexture(canvas);
-        const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+        const spriteMat = new THREE.SpriteMaterial({
+            map: texture,
+            color: initLight ? 0x0369a1 : 0x00f2fe,
+            transparent: true
+        });
+        spriteMats.push(spriteMat);
         const sprite = new THREE.Sprite(spriteMat);
         sprite.scale.set(90, 22.5, 1);
 
@@ -1002,6 +1024,10 @@ function initSkillGlobe() {
 
         group.add(sprite);
     });
+
+    window.__refreshSkillGlobeTheme = (isLight) => {
+        spriteMats.forEach((m) => m.color.setHex(isLight ? 0x0369a1 : 0x00f2fe));
+    };
 
     camera.position.z = 400;
 
@@ -1042,7 +1068,7 @@ function initSkillGlobe() {
 }
 window.addEventListener('load', initSkillGlobe);
 
-// --- 20. Automatic "Hey Naveen" Voice Assistant 3.0 (Auto-Wake, Voice Models & Welcome) ---
+// --- 20. Automatic "Hey Naveen" Voice Assistant 4.0 (Race-Proof Session Engine, TTS/STT Sequencing & Models) ---
 (function initVoiceAssistant() {
     const voiceBtn = document.getElementById('voice-btn');
     const feedback = document.getElementById('voice-feedback');
@@ -1050,6 +1076,8 @@ window.addEventListener('load', initSkillGlobe);
     const autoStatusEl = document.getElementById('voice-auto-status');
     const voiceSelect = document.getElementById('voice-model-select');
     const voicePreviewBtn = document.getElementById('voice-preview-btn');
+    const listenNowBtn = document.getElementById('voice-listen-now');
+    const restartBtn = document.getElementById('voice-restart-btn');
     const RecognitionProvider = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     const WELCOME_MESSAGE = "Welcome to my portfolio website! Just say Hey Naveen, and I will automatically guide you through everything with your voice commands.";
@@ -1075,8 +1103,9 @@ window.addEventListener('load', initSkillGlobe);
         'a naveen', 'ok naveen', 'okay naveen', 'hey portfolio', 'naveen wake up', 'wake up'
     ];
     const FUZZY_WAKE_RE = /\b(?:hey|hay|hi|he|hello|ok|okay|yo|a)\s+na[vwb][eiaouy]*[nm]a?\b/i;
+    const NOVELTY_VOICE_RE = /^(?:albert|bad news|bahh|bells|boing|bubbles|cellos|eddy|flo|fred|good news|grandma|grandpa|jester|kathy|organ|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox)\b/i;
 
-    // --- Voice Model Manager (Real Browser TTS Voices) ---
+    // --- Voice Model Manager (Natural English TTS Voices) ---
     let availableVoices = [];
     let selectedModelKey = 'auto';
     try {
@@ -1087,22 +1116,25 @@ window.addEventListener('load', initSkillGlobe);
         const name = (v.name || '').toLowerCase();
         const lang = (v.lang || '').toLowerCase();
         let s = 0;
-        if (lang === 'en-in') s += 50;
+        if (lang === 'en-in') s += 60;
         else if (lang.startsWith('en-')) s += 30;
         else return -1;
+        if (NOVELTY_VOICE_RE.test(v.name || '')) return -100;
         if (name.includes('natural') || name.includes('neural') || name.includes('enhanced')) s += 40;
-        if (name.includes('google') || name.includes('samantha') || name.includes('daniel') || name.includes('rishi') || name.includes('veena') || name.includes('neerja') || name.includes('prabhat')) s += 25;
-        if (v.localService) s += 5;
+        if (name.includes('rishi') || name.includes('veena') || name.includes('neerja') || name.includes('prabhat')) s += 35;
+        if (name.includes('samantha') || name.includes('daniel') || name.includes('karen') || name.includes('serena') || name.includes('google')) s += 20;
+        if (v.localService) s += 12;
         return s;
     }
 
     function populateVoiceModels() {
         if (!('speechSynthesis' in window)) return;
         const raw = window.speechSynthesis.getVoices() || [];
-        const english = raw
-            .filter((v) => (v.lang || '').toLowerCase().startsWith('en'))
+        const naturalEnglish = raw
+            .filter((v) => (v.lang || '').toLowerCase().startsWith('en') && !NOVELTY_VOICE_RE.test(v.name || ''))
             .sort((a, b) => scoreVoice(b) - scoreVoice(a));
-        availableVoices = english.length ? english : raw;
+        const anyEnglish = raw.filter((v) => (v.lang || '').toLowerCase().startsWith('en'));
+        availableVoices = naturalEnglish.length ? naturalEnglish : (anyEnglish.length ? anyEnglish : raw);
 
         if (!voiceSelect) return;
         voiceSelect.innerHTML = '';
@@ -1169,33 +1201,37 @@ window.addEventListener('load', initSkillGlobe);
     }
 
     const COMMAND_REGISTRY = [
-        { id: 'home', aliases: ['go home', 'home section', 'top of page', 'home'], msg: 'Going to home.', run: () => document.getElementById('home')?.scrollIntoView({ behavior: 'smooth' }) },
-        { id: 'about', aliases: ['about', 'who are you', 'profile', 'story', 'bio', 'personal', 'info', 'introduce yourself'], msg: 'Opening about section.', run: () => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' }) },
-        { id: 'stats', aliases: ['stats', 'statistics', 'numbers', 'metrics'], msg: 'Showing stats.', run: () => document.getElementById('stats')?.scrollIntoView({ behavior: 'smooth' }) },
-        { id: 'skills', aliases: ['skill', 'tech', 'arsenal', 'language', 'stack', 'tool', 'expertise', 'capabilities'], msg: 'Showing skills.', run: () => document.getElementById('skills')?.scrollIntoView({ behavior: 'smooth' }) },
-        { id: 'experience', aliases: ['experience', 'milestone', 'job', 'work history', 'intern', 'career', 'education'], msg: 'Showing experience.', run: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }) },
-        { id: 'projects', aliases: ['project', 'innovation', 'app', 'portfolio', 'creation', 'demo', 'showcase', 'my work', 'show work'], msg: 'Showing projects.', run: () => document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' }) },
-        { id: 'achievements', aliases: ['achievement', 'award', 'certificate', 'certification', 'growth'], msg: 'Showing achievements.', run: () => document.getElementById('achievements')?.scrollIntoView({ behavior: 'smooth' }) },
-        { id: 'terminal', aliases: ['terminal', 'console', 'cli'], msg: 'Opening terminal.', run: () => document.getElementById('terminal-section')?.scrollIntoView({ behavior: 'smooth' }) },
-        { id: 'contact', aliases: ['contact', 'message', 'reach out', 'email', 'connect', 'hire', 'talk'], msg: 'Opening contact section.', run: () => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) },
-        { id: 'resume', aliases: ['resume', 'cv', 'download', 'pdf', 'document'], msg: 'Opening resume.', run: () => document.querySelector('.resume-btn')?.click() },
+        { id: 'home', aliases: ['go home', 'home section', 'top of page', 'home'], msg: 'Going to home.', run: () => smoothScrollTo('#home', 0) },
+        { id: 'about', aliases: ['who are you', 'introduce yourself', 'about naveen', 'tell me about yourself', 'about', 'profile', 'story', 'bio', 'personal', 'info'], msg: "I am Naveen Kota's AI portfolio assistant. Naveen is a Full Stack Web Developer and AI Enthusiast from Vijayawada, India.", run: () => smoothScrollTo('#about') },
+        { id: 'stats', aliases: ['stats', 'statistics', 'numbers', 'metrics'], msg: 'Showing stats.', run: () => smoothScrollTo('#stats') },
+        { id: 'skills', aliases: ['show skills', 'tech arsenal', 'skill', 'tech', 'arsenal', 'language', 'stack', 'tool', 'expertise', 'capabilities'], msg: 'Showing Naveen tech skills.', run: () => smoothScrollTo('#skills') },
+        { id: 'experience', aliases: ['show experience', 'work history', 'experience', 'milestone', 'job', 'intern', 'career', 'education'], msg: 'Showing experience milestones.', run: () => smoothScrollTo('#experience') },
+        { id: 'projects', aliases: ['show projects', 'see projects', 'open projects', 'my work', 'show work', 'project', 'innovation', 'app', 'portfolio', 'creation', 'demo', 'showcase'], msg: 'Showing featured projects.', run: () => smoothScrollTo('#projects') },
+        { id: 'achievements', aliases: ['achievement', 'award', 'certificate', 'certification', 'growth'], msg: 'Showing continuous growth and achievements.', run: () => smoothScrollTo('#achievements') },
+        { id: 'terminal', aliases: ['open terminal', 'terminal', 'console', 'cli'], msg: 'Opening developer terminal.', run: () => smoothScrollTo('#terminal-section') },
+        { id: 'contact', aliases: ['contact me', 'contact', 'message', 'reach out', 'email', 'connect', 'hire', 'talk'], msg: 'Opening contact section.', run: () => smoothScrollTo('#contact') },
+        { id: 'resume', aliases: ['download cv', 'open resume', 'download resume', 'resume', 'cv', 'download', 'pdf', 'document'], msg: 'Opening Naveen resume preview.', run: () => document.querySelector('.resume-btn')?.click() },
         { id: 'dark', aliases: ['dark mode', 'dark theme'], msg: 'Dark mode enabled.', run: () => { if (document.body.classList.contains('light-theme')) document.getElementById('theme-toggle')?.click(); } },
         { id: 'light', aliases: ['light mode', 'light theme'], msg: 'Light mode enabled.', run: () => { if (!document.body.classList.contains('light-theme')) document.getElementById('theme-toggle')?.click(); } },
-        { id: 'theme', aliases: ['toggle theme', 'switch theme', 'change theme'], msg: 'Theme toggled.', run: () => document.getElementById('theme-toggle')?.click() },
-        { id: 'voiceModel', aliases: ['switch voice', 'change voice', 'next voice', 'voice model'], msg: '', run: () => { const label = cycleVoiceModel(); speakResponse(`Switched voice to ${label}.`, true); } },
-        { id: 'scrollDown', aliases: ['scroll down', 'page down', 'move down'], msg: '', run: () => window.scrollBy({ top: window.innerHeight * 0.75, behavior: 'smooth' }) },
-        { id: 'scrollUp', aliases: ['scroll up', 'page up', 'move up'], msg: '', run: () => window.scrollBy({ top: -window.innerHeight * 0.75, behavior: 'smooth' }) },
-        { id: 'scrollTop', aliases: ['scroll to top', 'back to top', 'go to top'], msg: 'Scrolling to top.', run: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+        { id: 'theme', aliases: ['toggle theme', 'switch theme', 'change theme'], msg: 'Theme switched.', run: () => document.getElementById('theme-toggle')?.click() },
+        { id: 'voiceModel', aliases: ['switch voice', 'change voice', 'next voice', 'voice model'], msg: '', run: () => { const label = cycleVoiceModel(); speakResponse(`Switched voice to ${label}.`, false); } },
+        { id: 'scrollDown', aliases: ['scroll down', 'page down', 'move down'], msg: '', run: () => smoothScrollTo(window.scrollY + window.innerHeight * 0.75) },
+        { id: 'scrollUp', aliases: ['scroll up', 'page up', 'move up'], msg: '', run: () => smoothScrollTo(Math.max(0, window.scrollY - window.innerHeight * 0.75)) },
+        { id: 'scrollTop', aliases: ['scroll to top', 'back to top', 'go to top'], msg: 'Scrolling to top.', run: () => smoothScrollTo(0) },
         { id: 'search', aliases: ['open search', 'command palette', 'search'], msg: 'Opening command palette.', run: () => document.getElementById('cmd-palette-trigger')?.click() },
-        { id: 'help', aliases: ['help', 'what can you say', 'commands'], msg: 'You can say: who are you, show skills, see projects, contact me, switch voice, dark mode, or open search.', run: () => voiceGuide?.classList.add('active') },
+        { id: 'help', aliases: ['help', 'what can you say', 'commands'], msg: 'You can say: who are you, show skills, see projects, open nexus, contact me, switch voice, dark mode, or open search.', run: () => voiceGuide?.classList.add('active') },
         { id: 'stop', aliases: ['stop listening', 'cancel', 'standby', 'sleep'], msg: 'Back on standby. Say Hey Naveen anytime.', run: () => {} },
-        { id: 'matrix', aliases: ['matrix', 'hacker', 'breach', 'enter the matrix'], msg: 'Matrix mode activated.', run: () => { if (typeof activateMatrixMode === 'function') activateMatrixMode(); } }
+        { id: 'matrix', aliases: ['enter the matrix', 'matrix mode', 'matrix', 'hacker', 'breach'], msg: 'Matrix mode toggled.', run: () => { if (typeof activateMatrixMode === 'function') activateMatrixMode(); } }
     ];
 
     let micPermissionGranted = false;
     let state = STATES.INITIALIZING;
-    let isRecognizing = false;
+    let enginePhase = 'IDLE'; // 'IDLE' | 'STARTING' | 'ACTIVE' | 'STOPPING'
+    let engineStartAt = 0;
+    let sessionSeq = 0;
+    let currentRecognition = null;
     let isSpeaking = false;
+    let pausedForSpeech = false;
     let speechCooldownUntil = 0;
     let lastEngineActivity = Date.now();
     let retryCount = 0;
@@ -1208,8 +1244,10 @@ window.addEventListener('load', initSkillGlobe);
     let awakeTimer = null;
     let retryTimer = null;
     let speakSafetyTimer = null;
+    let ttsKeepAliveTimer = null;
     let welcomeSpoken = false;
-    let welcomePendingGesture = false;
+    let welcomeInFlight = false;
+    let requestMicInFlight = false;
 
     function setState(nextState, statusText) {
         state = nextState;
@@ -1223,7 +1261,7 @@ window.addEventListener('load', initSkillGlobe);
             if (nextState === STATES.STANDBY) voiceBtn.setAttribute('data-tip', "Auto-Wake ON — Say 'Hey Naveen'");
             else if (nextState === STATES.LISTENING) voiceBtn.setAttribute('data-tip', 'Listening for command...');
             else if (nextState === STATES.SPEAKING) voiceBtn.setAttribute('data-tip', 'Speaking...');
-            else if (nextState === STATES.PERMISSION_REQUIRED) voiceBtn.setAttribute('data-tip', 'Allow mic once to auto-wake');
+            else if (nextState === STATES.PERMISSION_REQUIRED) voiceBtn.setAttribute('data-tip', 'Tap mic or click page once to enable Voice');
             else if (nextState === STATES.ERROR) voiceBtn.setAttribute('data-tip', 'Voice unavailable — click to retry');
         }
         if (autoStatusEl) {
@@ -1231,7 +1269,7 @@ window.addEventListener('load', initSkillGlobe);
             else if (nextState === STATES.LISTENING || nextState === STATES.WAKE_WORD_DETECTED) autoStatusEl.textContent = 'Listening';
             else if (nextState === STATES.SPEAKING) autoStatusEl.textContent = 'Speaking';
             else if (nextState === STATES.RECOVERING) autoStatusEl.textContent = 'Reconnecting';
-            else if (nextState === STATES.PERMISSION_REQUIRED) autoStatusEl.textContent = 'Tap to Enable Mic';
+            else if (nextState === STATES.PERMISSION_REQUIRED) autoStatusEl.textContent = 'Tap to Enable';
             else if (nextState === STATES.ERROR) autoStatusEl.textContent = 'Mic Blocked';
             else autoStatusEl.textContent = 'Ready';
         }
@@ -1246,13 +1284,14 @@ window.addEventListener('load', initSkillGlobe);
         if (awakeTimer) { clearTimeout(awakeTimer); awakeTimer = null; }
         if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
         if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+        if (ttsKeepAliveTimer) { clearInterval(ttsKeepAliveTimer); ttsKeepAliveTimer = null; }
     }
 
-    function scheduleHide(delay = 1800) {
+    function scheduleHide(delay = 2200) {
         if (hideTimer) clearTimeout(hideTimer);
         hideTimer = setTimeout(() => {
             feedback?.classList.remove('active');
-            voiceGuide?.classList.remove('active');
+            if (state === STATES.STANDBY) voiceGuide?.classList.remove('active');
         }, delay);
     }
 
@@ -1260,10 +1299,10 @@ window.addEventListener('load', initSkillGlobe);
         if (awakeTimer) clearTimeout(awakeTimer);
         awakeTimer = setTimeout(() => {
             if (state === STATES.LISTENING || state === STATES.WAKE_WORD_DETECTED) {
-                setState(STATES.STANDBY);
-                scheduleHide(400);
+                setState(micPermissionGranted ? STATES.STANDBY : STATES.PERMISSION_REQUIRED);
+                scheduleHide(500);
             }
-        }, 8000);
+        }, 8500);
     }
 
     function enterAwakeWindow() {
@@ -1271,6 +1310,200 @@ window.addEventListener('load', initSkillGlobe);
         setState(STATES.LISTENING, 'Listening... speak a command');
         voiceGuide?.classList.add('active');
         refreshAwakeTimer();
+    }
+
+    function stopCurrentSession() {
+        sessionSeq++;
+        const prev = currentRecognition;
+        currentRecognition = null;
+        enginePhase = 'IDLE';
+        if (prev) {
+            try {
+                if (typeof prev.abort === 'function') prev.abort();
+                else prev.stop();
+            } catch (e) {}
+        }
+    }
+
+    function scheduleRestart(delay = 220) {
+        if (retryTimer) clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => {
+            retryTimer = null;
+            startRecognitionSafe();
+        }, delay);
+    }
+
+    function spawnRecognitionSession() {
+        if (!RecognitionProvider) return;
+        stopCurrentSession();
+        const mySeq = sessionSeq;
+        const rec = new RecognitionProvider();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 3;
+        rec.lang = 'en-IN';
+        currentRecognition = rec;
+        enginePhase = 'STARTING';
+        engineStartAt = Date.now();
+
+        rec.onstart = () => {
+            if (mySeq !== sessionSeq) return;
+            enginePhase = 'ACTIVE';
+            micPermissionGranted = true;
+            lastEngineActivity = Date.now();
+            retryCount = 0;
+            if (state === STATES.INITIALIZING || state === STATES.PERMISSION_REQUIRED || state === STATES.RECOVERING) {
+                setState(STATES.STANDBY);
+            }
+        };
+
+        rec.onaudiostart = () => { if (mySeq === sessionSeq) lastEngineActivity = Date.now(); };
+        rec.onspeechstart = () => { if (mySeq === sessionSeq) lastEngineActivity = Date.now(); };
+
+        rec.onresult = (event) => {
+            if (mySeq !== sessionSeq) return;
+            retryCount = 0;
+            lastEngineActivity = Date.now();
+            if (isSpeaking || Date.now() < speechCooldownUntil) return;
+
+            const res = event.results[event.results.length - 1];
+            if (!res) return;
+            const isFinal = Boolean(res.isFinal);
+            const altCount = typeof res.length === 'number' ? res.length : (res[0] ? 1 : 0);
+            const candidates = [];
+            for (let a = 0; a < altCount; a++) {
+                const raw = (res[a]?.transcript || '')
+                    .toLowerCase()
+                    .replace(/\bsentient\.js\b/g, 'sentient js')
+                    .replace(/['’".,!?;:\-]+/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                if (raw) candidates.push(raw);
+            }
+            let transcript = candidates[0] || '';
+            if (!transcript) return;
+
+            if (feedback && (state === STATES.LISTENING || state === STATES.WAKE_WORD_DETECTED)) {
+                feedback.textContent = transcript;
+                refreshAwakeTimer();
+            }
+
+            // Wake-word detection on interim or final transcripts
+            const wakeHit = candidates.map((c) => ({ c, p: findWakeMatch(c) })).find((x) => x.p);
+            if (wakeHit) {
+                const remainder = wakeHit.c.split(wakeHit.p).pop()?.trim() || '';
+                if (state === STATES.STANDBY && Date.now() - lastWakeTime > 500) {
+                    lastWakeTime = Date.now();
+                    if (!isFinal || remainder.length <= 2) {
+                        console.debug('[Voice] Auto wake detected:', wakeHit.p);
+                        if (typeof playHoverSound === 'function') playHoverSound();
+                        enterAwakeWindow();
+                        return;
+                    }
+                    transcript = remainder;
+                } else if (state === STATES.LISTENING || state === STATES.WAKE_WORD_DETECTED) {
+                    if (remainder.length <= 2) {
+                        enterAwakeWindow();
+                        return;
+                    }
+                    transcript = remainder;
+                }
+            }
+
+            if (!isFinal) return;
+
+            const conf = res[0]?.confidence;
+            if (typeof conf === 'number' && conf > 0 && conf < 0.25) {
+                if (state === STATES.LISTENING) {
+                    if (feedback) feedback.textContent = "Didn't catch that. Try again.";
+                    refreshAwakeTimer();
+                }
+                return;
+            }
+
+            if (state !== STATES.LISTENING && state !== STATES.WAKE_WORD_DETECTED && !wakeHit) {
+                return;
+            }
+
+            if (awakeTimer) { clearTimeout(awakeTimer); awakeTimer = null; }
+
+            const ok = matchAndRun(transcript);
+            if (!ok) {
+                const aiReply = typeof window.askPortfolioAI === 'function' ? window.askPortfolioAI(transcript) : null;
+                if (aiReply) {
+                    console.debug('[Voice] Routed to AI Chatbot:', transcript);
+                    if (feedback) feedback.textContent = aiReply;
+                    speakResponse(aiReply, false);
+                    scheduleHide(5000);
+                    return;
+                }
+                if (feedback) feedback.textContent = 'Command not recognized.';
+                setState(STATES.STANDBY);
+                scheduleHide(2200);
+            } else {
+                scheduleHide(2500);
+            }
+        };
+
+        rec.onerror = (event) => {
+            if (mySeq !== sessionSeq) return;
+            enginePhase = 'IDLE';
+            const err = event?.error;
+            if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture' || err === 'language-not-supported') {
+                permDeniedPermanently = true;
+                clearTimers();
+                setState(STATES.ERROR, err === 'audio-capture' ? 'No microphone found.' : 'Microphone permission denied.');
+                scheduleHide(3500);
+                return;
+            }
+            if ((err === 'no-speech' || err === 'aborted') && (state === STATES.STANDBY || pausedForSpeech)) {
+                return;
+            }
+            if (err === 'network') {
+                setState(STATES.RECOVERING, 'Network hiccup. Reconnecting voice...');
+                scheduleHide(2000);
+            }
+        };
+
+        rec.onend = () => {
+            if (mySeq !== sessionSeq) return;
+            enginePhase = 'IDLE';
+            if (pausedForSpeech || permDeniedPermanently || state === STATES.ERROR || state === STATES.SUSPENDED) return;
+            if (state === STATES.PROCESSING || state === STATES.EXECUTING) {
+                setState(STATES.STANDBY);
+            }
+            if (state === STATES.STANDBY || state === STATES.LISTENING || state === STATES.SPEAKING || state === STATES.INITIALIZING || state === STATES.WAKE_WORD_DETECTED) {
+                scheduleRestart(220);
+                return;
+            }
+            if (retryCount >= MAX_ERROR_RETRIES) {
+                setState(STATES.RECOVERING, 'Reconnecting voice assistant...');
+                if (retryTimer) clearTimeout(retryTimer);
+                retryTimer = setTimeout(() => {
+                    retryCount = 0;
+                    setState(STATES.STANDBY);
+                    startRecognitionSafe();
+                }, 2500);
+                return;
+            }
+            const delay = Math.min(250 * Math.pow(2, retryCount), 2500);
+            retryCount++;
+            setState(STATES.RECOVERING);
+            scheduleRestart(delay);
+        };
+
+        try {
+            rec.start();
+        } catch (e) {
+            enginePhase = 'IDLE';
+            scheduleRestart(500);
+        }
+    }
+
+    function startRecognitionSafe(forceRebuild = false) {
+        if (pausedForSpeech || isSpeaking || permDeniedPermanently || state === STATES.ERROR || state === STATES.SUSPENDED) return;
+        if (!forceRebuild && (enginePhase === 'ACTIVE' || enginePhase === 'STARTING')) return;
+        spawnRecognitionSession();
     }
 
     function speakResponse(text, keepListening = false, onComplete = null, allowAutoplayProbe = false) {
@@ -1283,9 +1516,15 @@ window.addEventListener('load', initSkillGlobe);
             return false;
         }
 
+        // Pause microphone cleanly before speaking to avoid macOS CoreAudio ducking & TTS echo loops
+        if (enginePhase === 'ACTIVE' || enginePhase === 'STARTING') {
+            pausedForSpeech = true;
+            stopCurrentSession();
+        }
+
         if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+        if (ttsKeepAliveTimer) { clearInterval(ttsKeepAliveTimer); ttsKeepAliveTimer = null; }
         try {
-            // Avoid macOS Chrome silent-drop bug: only cancel if speechSynthesis is actually busy
             if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
                 window.speechSynthesis.cancel();
             }
@@ -1308,7 +1547,7 @@ window.addEventListener('load', initSkillGlobe);
 
         let finished = false;
         let started = false;
-        const maxDuration = Math.max(5000, Math.min(20000, text.length * 100));
+        const maxDuration = Math.max(5000, Math.min(22000, text.length * 105));
         let autoplayProbe = null;
 
         const finishSpeak = () => {
@@ -1316,18 +1555,20 @@ window.addEventListener('load', initSkillGlobe);
             finished = true;
             if (autoplayProbe) { clearTimeout(autoplayProbe); autoplayProbe = null; }
             if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+            if (ttsKeepAliveTimer) { clearInterval(ttsKeepAliveTimer); ttsKeepAliveTimer = null; }
             const wasSpeaking = isSpeaking;
             isSpeaking = false;
-            if (wasSpeaking) speechCooldownUntil = Date.now() + 550;
+            pausedForSpeech = false;
+            if (wasSpeaking) speechCooldownUntil = Date.now() + 300;
 
             if (keepListening) {
                 enterAwakeWindow();
-            } else if (state === STATES.SPEAKING) {
+            } else if (state === STATES.SPEAKING || state === STATES.EXECUTING || state === STATES.PROCESSING) {
                 setState(permDeniedPermanently ? STATES.ERROR : (micPermissionGranted ? STATES.STANDBY : STATES.PERMISSION_REQUIRED));
             }
             if (typeof onComplete === 'function') onComplete(started);
-            if (micPermissionGranted && !permDeniedPermanently && !isRecognizing && state !== STATES.ERROR && state !== STATES.SUSPENDED) {
-                startRecognitionSafe();
+            if (micPermissionGranted && !permDeniedPermanently && state !== STATES.ERROR && state !== STATES.SUSPENDED) {
+                scheduleRestart(220);
             }
         };
 
@@ -1338,6 +1579,14 @@ window.addEventListener('load', initSkillGlobe);
             setState(STATES.SPEAKING);
             if (speakSafetyTimer) clearTimeout(speakSafetyTimer);
             speakSafetyTimer = setTimeout(finishSpeak, maxDuration);
+            // Chrome workaround for >14s utterance stall bug
+            ttsKeepAliveTimer = setInterval(() => {
+                if (!window.speechSynthesis.speaking) return;
+                try {
+                    window.speechSynthesis.pause();
+                    window.speechSynthesis.resume();
+                } catch (e) {}
+            }, 9500);
         };
         utterance.onend = finishSpeak;
         utterance.onerror = () => finishSpeak();
@@ -1345,11 +1594,13 @@ window.addEventListener('load', initSkillGlobe);
         if (allowAutoplayProbe) {
             autoplayProbe = setTimeout(() => {
                 if (!started && !finished) {
-                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                    try {
+                        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel();
+                    } catch (e) {}
                     if (state === STATES.SPEAKING) setState(prevState);
                     finishSpeak();
                 }
-            }, 1200);
+            }, 1400);
         } else {
             speakSafetyTimer = setTimeout(finishSpeak, maxDuration);
         }
@@ -1364,16 +1615,17 @@ window.addEventListener('load', initSkillGlobe);
     }
 
     function playWelcomeGreeting(fromGesture = false) {
-        if (welcomeSpoken) return;
+        if (welcomeSpoken || welcomeInFlight) return;
         const soundIcon = document.querySelector('#sound-toggle i');
         if (soundIcon && soundIcon.classList.contains('fa-volume-xmark')) return;
         try {
-            if (!fromGesture && sessionStorage.getItem('portfolio_welcome_played') === '1') return;
+            if (!fromGesture && sessionStorage.getItem('portfolio_welcome_played') === '1') {
+                welcomeSpoken = true;
+                return;
+            }
         } catch (e) {}
 
-        // If browser hasn't received any user gesture yet, wait for first pointer/key interaction so Chrome never drops/blocks it
         if (!fromGesture && navigator.userActivation && !navigator.userActivation.hasBeenActive) {
-            welcomePendingGesture = true;
             if (feedback) {
                 feedback.textContent = "Click anywhere once for Voice Welcome & 'Hey Naveen'";
                 feedback.classList.add('active');
@@ -1382,25 +1634,24 @@ window.addEventListener('load', initSkillGlobe);
             return;
         }
 
+        welcomeInFlight = true;
         if (feedback) {
             feedback.textContent = "Welcome! Say 'Hey Naveen' to explore with your voice.";
             feedback.classList.add('active');
-            scheduleHide(5500);
+            scheduleHide(6500);
         }
 
         speakResponse(
             WELCOME_MESSAGE,
             false,
             (didStart) => {
-                if (didStart || fromGesture) {
+                welcomeInFlight = false;
+                if (didStart) {
                     welcomeSpoken = true;
-                    welcomePendingGesture = false;
                     try { sessionStorage.setItem('portfolio_welcome_played', '1'); } catch (e) {}
-                } else {
-                    welcomePendingGesture = true;
                 }
             },
-            !fromGesture
+            true
         );
     }
 
@@ -1416,32 +1667,14 @@ window.addEventListener('load', initSkillGlobe);
         return;
     }
 
-    const recognition = new RecognitionProvider();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 3;
-    recognition.lang = 'en-IN';
-
-    function startRecognitionSafe() {
-        if (isRecognizing || permDeniedPermanently || state === STATES.ERROR || state === STATES.SUSPENDED) return;
-        try {
-            recognition.start();
-        } catch (e) {
-            // Retry shortly if browser is still tearing down the previous recognition session
-            if (retryTimer) clearTimeout(retryTimer);
-            retryTimer = setTimeout(() => {
-                if (!isRecognizing && !permDeniedPermanently && state !== STATES.ERROR && state !== STATES.SUSPENDED) {
-                    try { recognition.start(); } catch (err) {}
-                }
-            }, 600);
-        }
-    }
-
     async function requestMicPermission() {
+        if (requestMicInFlight) return micPermissionGranted;
         if (!navigator.mediaDevices?.getUserMedia) return true;
+        requestMicInFlight = true;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             stream.getTracks().forEach((t) => t.stop());
+            micPermissionGranted = true;
             permDeniedPermanently = false;
             return true;
         } catch (err) {
@@ -1449,12 +1682,14 @@ window.addEventListener('load', initSkillGlobe);
             setState(STATES.ERROR, 'Microphone access blocked. Allow mic in browser settings.');
             scheduleHide(3500);
             return false;
+        } finally {
+            requestMicInFlight = false;
         }
     }
 
     function executeCommand(cmd) {
         const now = Date.now();
-        if (cmd.id === lastExecId && now - lastExecTime < 1200) return;
+        if (cmd.id === lastExecId && now - lastExecTime < 800) return;
         lastExecId = cmd.id;
         lastExecTime = now;
 
@@ -1462,7 +1697,7 @@ window.addEventListener('load', initSkillGlobe);
         if (typeof playHoverSound === 'function') playHoverSound();
         cmd.run();
         if (cmd.id === 'voiceModel') return;
-        if (cmd.msg) speakResponse(cmd.msg, cmd.id !== 'stop');
+        if (cmd.msg) speakResponse(cmd.msg, false);
         else if (state !== STATES.SPEAKING) setState(STATES.STANDBY);
     }
 
@@ -1481,172 +1716,51 @@ window.addEventListener('load', initSkillGlobe);
     function matchAndRun(transcript) {
         setState(STATES.PROCESSING);
 
+        // Check specific project names first if user says "open/show <project>"
+        const cards = Array.from(document.querySelectorAll('.project-card'));
+        const matchedCard = cards.find((card) => {
+            const title = card.querySelector('h3')?.textContent?.toLowerCase().replace(/[()\-]/g, ' ').trim();
+            if (!title) return false;
+            const tokens = title.split(/\s+/).filter((w) => w.length > 3 && !['builder', 'engine', 'vault', 'academy', 'constructions', 'real', 'time', 'emotion', 'decentralized', 'group'].includes(w));
+            return tokens.some((w) => hasAliasMatch(transcript, w)) || (title.includes('construction') && hasAliasMatch(transcript, 'construction'));
+        });
+
+        const explicitProjectOpen = /\b(open|show|view|launch|preview|deep dive)\b/i.test(transcript);
+        if (matchedCard && (explicitProjectOpen || !COMMAND_REGISTRY.some((c) => c.aliases.some((a) => hasAliasMatch(transcript, a))))) {
+            const title = matchedCard.querySelector('h3')?.textContent?.trim() || 'project';
+            smoothScrollTo(matchedCard, -100);
+            const primaryBtn = matchedCard.querySelector('.btn-primary');
+            if (explicitProjectOpen && primaryBtn && !primaryBtn.hasAttribute('data-live-url')) {
+                setTimeout(() => primaryBtn.click(), 350);
+            }
+            speakResponse('Showing ' + title + '.', false);
+            return true;
+        }
+
         const matchedCmd = COMMAND_REGISTRY.find((c) => c.aliases.some((a) => hasAliasMatch(transcript, a)));
         if (matchedCmd) {
             const isAboutOtherTopic =
                 matchedCmd.id === 'about' &&
                 /\babout\s+(?!you\b|yourself\b|naveen\b|me\b|section\b)\w+/i.test(transcript) &&
-                !hasAliasMatch(transcript, 'who are you');
+                !hasAliasMatch(transcript, 'who are you') &&
+                !hasAliasMatch(transcript, 'introduce yourself');
             if (!isAboutOtherTopic) {
                 executeCommand(matchedCmd);
                 return true;
             }
         }
 
-        const cards = Array.from(document.querySelectorAll('.project-card'));
-        const matchedCard = cards.find((card) => {
-            const title = card.querySelector('h3')?.textContent?.toLowerCase().trim();
-            return title && title.split(/[\s-]+/).some((w) => w.length > 3 && hasAliasMatch(transcript, w));
-        });
-
-        if (matchedCard) {
-            const title = matchedCard.querySelector('h3')?.textContent?.trim() || 'project';
-            matchedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            speakResponse('Opening ' + title + '.', true);
-            return true;
-        }
-
         return false;
     }
 
-    recognition.onstart = () => {
-        isRecognizing = true;
-        micPermissionGranted = true;
-        lastEngineActivity = Date.now();
-        retryCount = 0;
-        if (state === STATES.INITIALIZING || state === STATES.PERMISSION_REQUIRED || state === STATES.RECOVERING) {
-            setState(STATES.STANDBY);
-        }
-    };
-
-    recognition.onaudiostart = () => { lastEngineActivity = Date.now(); };
-    recognition.onspeechstart = () => { lastEngineActivity = Date.now(); };
-
-    recognition.onresult = (event) => {
-        retryCount = 0;
-        lastEngineActivity = Date.now();
-        if (isSpeaking || Date.now() < speechCooldownUntil) return;
-
-        const res = event.results[event.results.length - 1];
-        if (!res) return;
-        const isFinal = Boolean(res.isFinal);
-        const altCount = typeof res.length === 'number' ? res.length : (res[0] ? 1 : 0);
-        const candidates = [];
-        for (let a = 0; a < altCount; a++) {
-            const raw = (res[a]?.transcript || '').toLowerCase().replace(/[.,!?;:]+/g, ' ').replace(/\s+/g, ' ').trim();
-            if (raw) candidates.push(raw);
-        }
-        let transcript = candidates[0] || '';
-        if (!transcript) return;
-
-        if (feedback && (state === STATES.LISTENING || state === STATES.WAKE_WORD_DETECTED)) {
-            feedback.textContent = transcript;
-            refreshAwakeTimer();
-        }
-
-        // 1) Automatic Wake-Word Detection on interim OR final results
-        const wakeHit = candidates.map((c) => ({ c, p: findWakeMatch(c) })).find((x) => x.p);
-        if (state === STATES.STANDBY && wakeHit && Date.now() - lastWakeTime > 1200) {
-            lastWakeTime = Date.now();
-            const remainder = wakeHit.c.split(wakeHit.p).pop()?.trim() || '';
-            if (!isFinal || remainder.length <= 2) {
-                console.debug('[Voice] Auto wake detected:', wakeHit.p);
-                if (typeof playHoverSound === 'function') playHoverSound();
-                enterAwakeWindow();
-                return;
-            }
-            transcript = remainder;
-        }
-
-        if (!isFinal) return;
-
-        const conf = res[0]?.confidence;
-        if (typeof conf === 'number' && conf > 0 && conf < 0.3) {
-            if (state === STATES.LISTENING) {
-                if (feedback) feedback.textContent = "Didn't catch that. Try again.";
-                refreshAwakeTimer();
-            }
-            return;
-        }
-
-        // Ignore wake-only final event so follow-up command runs cleanly
-        const wakeFinal = findWakeMatch(transcript);
-        if (wakeFinal) {
-            const remainder = transcript.split(wakeFinal).pop()?.trim() || '';
-            if (remainder.length <= 2) return;
-            transcript = remainder;
-        } else if (state !== STATES.LISTENING && state !== STATES.WAKE_WORD_DETECTED) {
-            return;
-        }
-
-        const ok = matchAndRun(transcript);
-        if (!ok) {
-            const aiReply = typeof window.askPortfolioAI === 'function' ? window.askPortfolioAI(transcript) : null;
-            if (aiReply) {
-                console.debug('[Voice] Routed to AI Chatbot:', transcript);
-                if (feedback) feedback.textContent = aiReply;
-                speakResponse(aiReply, false);
-                scheduleHide(4500);
-                return;
-            }
-            if (feedback) feedback.textContent = 'Command not recognized.';
-            setState(STATES.STANDBY);
-            scheduleHide(2000);
-        } else {
-            scheduleHide(2000);
-        }
-    };
-
-    recognition.onerror = (event) => {
-        isRecognizing = false;
-        const err = event?.error;
-        if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture' || err === 'language-not-supported') {
-            permDeniedPermanently = true;
-            clearTimers();
-            setState(STATES.ERROR, err === 'audio-capture' ? 'No microphone found.' : 'Microphone permission denied.');
-            scheduleHide(3500);
-            return;
-        }
-        if ((err === 'no-speech' || err === 'aborted') && state === STATES.STANDBY) {
-            return;
-        }
-        if (err === 'network') {
-            setState(STATES.RECOVERING, 'Network hiccup. Reconnecting voice...');
-            scheduleHide(2000);
-        }
-    };
-
-    recognition.onend = () => {
-        isRecognizing = false;
-        if (permDeniedPermanently || state === STATES.ERROR || state === STATES.SUSPENDED) return;
-        if (state === STATES.PROCESSING || state === STATES.EXECUTING) {
-            setState(STATES.STANDBY);
-        }
-        if (state === STATES.STANDBY || state === STATES.LISTENING || state === STATES.SPEAKING || state === STATES.INITIALIZING || state === STATES.WAKE_WORD_DETECTED) {
-            if (retryTimer) clearTimeout(retryTimer);
-            retryTimer = setTimeout(startRecognitionSafe, 250);
-            return;
-        }
-        if (retryCount >= MAX_ERROR_RETRIES) {
-            setState(STATES.RECOVERING, 'Reconnecting voice assistant...');
-            if (retryTimer) clearTimeout(retryTimer);
-            retryTimer = setTimeout(() => { retryCount = 0; setState(STATES.STANDBY); startRecognitionSafe(); }, 3000);
-            return;
-        }
-        const delay = Math.min(300 * Math.pow(2, retryCount), 3000);
-        retryCount++;
-        setState(STATES.RECOVERING);
-        if (retryTimer) clearTimeout(retryTimer);
-        retryTimer = setTimeout(startRecognitionSafe, delay);
-    };
-
-    // Self-healing Watchdog + 45s Proactive Stream Refresh (prevents Chrome Web Speech API silent stalls)
+    // Self-healing Watchdog + 30s Proactive Fresh Session Rotation (prevents silent Web Speech stalls)
     setInterval(() => {
         if (
             !micPermissionGranted ||
             permDeniedPermanently ||
             document.hidden ||
             isSpeaking ||
+            pausedForSpeech ||
             state === STATES.ERROR ||
             state === STATES.PERMISSION_REQUIRED ||
             state === STATES.SUSPENDED
@@ -1654,29 +1768,29 @@ window.addEventListener('load', initSkillGlobe);
             return;
         }
 
-        const idleAge = Date.now() - lastEngineActivity;
-        if (isRecognizing && state === STATES.STANDBY && idleAge >= 45000) {
-            // Proactively cycle the Web Speech stream before Chrome silently stalls at ~60s
-            lastEngineActivity = Date.now();
-            try {
-                if (typeof recognition.abort === 'function') recognition.abort();
-                else recognition.stop();
-            } catch (e) {}
-            isRecognizing = false;
-            setTimeout(startRecognitionSafe, 250);
+        const now = Date.now();
+        if (enginePhase === 'STARTING' && now - engineStartAt >= 3200) {
+            startRecognitionSafe(true);
             return;
         }
 
-        if (!isRecognizing) {
+        const idleAge = now - lastEngineActivity;
+        if (enginePhase === 'ACTIVE' && state === STATES.STANDBY && idleAge >= 30000) {
+            lastEngineActivity = now;
+            startRecognitionSafe(true);
+            return;
+        }
+
+        if (enginePhase === 'IDLE') {
             if (state === STATES.RECOVERING || state === STATES.PROCESSING || state === STATES.EXECUTING) {
                 setState(STATES.STANDBY);
             }
             startRecognitionSafe();
         }
-    }, 3500);
+    }, 2500);
 
     window.addEventListener('online', () => {
-        if (!permDeniedPermanently && !isRecognizing) {
+        if (!permDeniedPermanently && enginePhase === 'IDLE') {
             retryCount = 0;
             setState(STATES.STANDBY);
             startRecognitionSafe();
@@ -1685,26 +1799,52 @@ window.addEventListener('load', initSkillGlobe);
 
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-            if (isRecognizing) {
+            if (enginePhase !== 'IDLE') {
                 setState(STATES.SUSPENDED);
-                try { recognition.stop(); } catch (e) {}
+                stopCurrentSession();
             }
-        } else if (!permDeniedPermanently && (state === STATES.SUSPENDED || !isRecognizing)) {
+        } else if (!permDeniedPermanently && micPermissionGranted && (state === STATES.SUSPENDED || enginePhase === 'IDLE')) {
             setState(STATES.STANDBY);
             startRecognitionSafe();
         }
     });
 
     if (voiceBtn) {
-        voiceBtn.addEventListener('click', (e) => {
+        voiceBtn.addEventListener('click', async (e) => {
             e.stopPropagation();
-            if (state === STATES.ERROR || state === STATES.PERMISSION_REQUIRED || !isRecognizing) {
+            if (state === STATES.ERROR || state === STATES.PERMISSION_REQUIRED || !micPermissionGranted) {
                 permDeniedPermanently = false;
+                const ok = await requestMicPermission();
+                if (!ok) return;
                 enterAwakeWindow();
-                startRecognitionSafe();
+                startRecognitionSafe(true);
                 return;
             }
+            if (enginePhase === 'IDLE') startRecognitionSafe(true);
             voiceGuide?.classList.toggle('active');
+        });
+    }
+
+    if (listenNowBtn) {
+        listenNowBtn.addEventListener('click', async () => {
+            if (!micPermissionGranted) {
+                const ok = await requestMicPermission();
+                if (!ok) return;
+            }
+            enterAwakeWindow();
+            startRecognitionSafe(enginePhase === 'IDLE');
+        });
+    }
+
+    if (restartBtn) {
+        restartBtn.addEventListener('click', async () => {
+            permDeniedPermanently = false;
+            retryCount = 0;
+            const ok = await requestMicPermission();
+            if (!ok) return;
+            setState(STATES.STANDBY, 'Voice engine restarted. Say "Hey Naveen".');
+            startRecognitionSafe(true);
+            scheduleHide(2500);
         });
     }
 
@@ -1727,12 +1867,12 @@ window.addEventListener('load', initSkillGlobe);
                     micPermissionGranted = true;
                     permDeniedPermanently = false;
                     setState(STATES.STANDBY);
-                    startRecognitionSafe();
+                    startRecognitionSafe(true);
                 } else if (res.state === 'denied') {
                     micPermissionGranted = false;
                     permDeniedPermanently = true;
                     setState(STATES.ERROR);
-                    try { recognition.stop(); } catch (e) {}
+                    stopCurrentSession();
                 }
             };
         }).catch(() => setState(STATES.PERMISSION_REQUIRED));
@@ -1740,20 +1880,22 @@ window.addEventListener('load', initSkillGlobe);
         setState(STATES.PERMISSION_REQUIRED);
     }
 
-    // Automatic first-interaction unlock in capture phase (fires even if child buttons stopPropagation)
-    let gestureHandled = false;
-    const autoUnlockOnFirstGesture = (e) => {
+    // Activate on real user activation events (click / keydown / touchend - safe on desktop & mobile)
+    const autoUnlockOnGesture = async (e) => {
         if (e.target?.closest?.('#sound-toggle')) return;
-        if (!welcomeSpoken && !isSpeaking) {
-            playWelcomeGreeting(true);
+        if (!micPermissionGranted && !permDeniedPermanently && state === STATES.PERMISSION_REQUIRED && !requestMicInFlight) {
+            await requestMicPermission();
         }
-        if (!gestureHandled && !permDeniedPermanently && !isRecognizing && state !== STATES.ERROR) {
-            gestureHandled = true;
+        if (!welcomeSpoken && !welcomeInFlight && !isSpeaking) {
+            playWelcomeGreeting(true);
+            return;
+        }
+        if (micPermissionGranted && !permDeniedPermanently && enginePhase === 'IDLE' && !pausedForSpeech && state !== STATES.ERROR) {
             startRecognitionSafe();
         }
     };
-    document.addEventListener('pointerdown', autoUnlockOnFirstGesture, { capture: true, passive: true });
-    document.addEventListener('keydown', autoUnlockOnFirstGesture, { capture: true, passive: true });
+    document.addEventListener('click', autoUnlockOnGesture, { capture: true, passive: true });
+    document.addEventListener('keydown', autoUnlockOnGesture, { capture: true, passive: true });
 })();
 
 // --- 21. Title Mask Scroll Trigger ---
@@ -1788,11 +1930,8 @@ if (filterBtns.length && projectCards.length) {
 
             const visibleCards = [];
             projectCards.forEach(card => {
-                const text = card.textContent.toLowerCase();
-                let match = filter === 'all';
-                if (filter === 'ai') match = text.includes('ai') || text.includes('tensorflow') || text.includes('llm');
-                if (filter === 'webgl') match = text.includes('webgl') || text.includes('three.js');
-                if (filter === 'fullstack') match = text.includes('firebase') || text.includes('react') || text.includes('java') || text.includes('spring');
+                const cats = (card.dataset.category || '').toLowerCase().split(/\s+/).filter(Boolean);
+                const match = filter === 'all' || cats.includes(filter);
                 card.classList.toggle('is-hidden', !match);
                 if (match) visibleCards.push(card);
             });
@@ -1818,7 +1957,7 @@ if (filterBtns.length && projectCards.length) {
     const list = document.getElementById('cmd-palette-list');
     if (!overlay || !input || !list) return;
 
-    const scrollToSection = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    const scrollToSection = (id) => smoothScrollTo(`#${id}`);
 
     const projectActions = Array.from(document.querySelectorAll('.project-card')).map((card) => {
         const title = card.querySelector('h3')?.textContent?.trim() || 'Project';
@@ -1827,7 +1966,7 @@ if (filterBtns.length && projectCards.length) {
             label: title,
             hint: 'Jump to Project',
             icon: 'fa-diagram-project',
-            run: () => card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            run: () => smoothScrollTo(card, -100)
         };
     });
 
@@ -1845,9 +1984,9 @@ if (filterBtns.length && projectCards.length) {
         { category: 'Actions', label: 'Toggle Dark / Light Theme', hint: 'Theme', icon: 'fa-circle-half-stroke', run: () => document.getElementById('theme-toggle')?.click() },
         { category: 'Actions', label: 'Toggle UI Sound Effects', hint: 'Audio', icon: 'fa-volume-high', run: () => document.getElementById('sound-toggle')?.click() },
         { category: 'Actions', label: 'Download Resume', hint: 'PDF', icon: 'fa-file-pdf', run: () => document.querySelector('.resume-btn')?.click() },
-        { category: 'Actions', label: 'Copy Portfolio URL', hint: 'Clipboard', icon: 'fa-link', run: () => navigator.clipboard?.writeText(window.location.href) },
-        { category: 'Actions', label: 'Scroll to Top', hint: 'Page', icon: 'fa-arrow-up', run: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
-        { category: 'Easter Eggs', label: 'Activate Matrix Mode', hint: 'FX', icon: 'fa-terminal', run: () => activateMatrixMode() }
+        { category: 'Actions', label: 'Copy Portfolio URL', hint: 'Clipboard', icon: 'fa-link', run: () => navigator.clipboard?.writeText(window.location.href).then(() => showToast('Portfolio URL copied!')) },
+        { category: 'Actions', label: 'Scroll to Top', hint: 'Page', icon: 'fa-arrow-up', run: () => smoothScrollTo(0) },
+        { category: 'Easter Eggs', label: 'Toggle Matrix Mode', hint: 'FX', icon: 'fa-terminal', run: () => activateMatrixMode() }
     ];
 
     let selectedIndex = 0;
@@ -1957,7 +2096,10 @@ if (filterBtns.length && projectCards.length) {
             }
             return;
         }
-        items.forEach((el, i) => el.classList.toggle('selected', i === selectedIndex));
+        items.forEach((el, i) => {
+            el.classList.toggle('selected', i === selectedIndex);
+            if (i === selectedIndex) el.scrollIntoView({ block: 'nearest' });
+        });
     });
 })();
 
@@ -2052,10 +2194,11 @@ document.querySelectorAll('a[href^="mailto:"], a[href^="tel:"]').forEach(link =>
 const soundToggleBtn = document.getElementById('sound-toggle');
 if (soundToggleBtn) {
     const updateSoundIcon = () => {
+        const cls = soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
         const icon = soundToggleBtn.querySelector('i');
-        if (icon) {
-            icon.className = soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
-        }
+        if (icon) icon.className = cls;
+        const proxyIcon = document.querySelector('[data-proxy-click="#sound-toggle"] i');
+        if (proxyIcon) proxyIcon.className = cls;
     };
     updateSoundIcon();
     soundToggleBtn.addEventListener('click', () => {
@@ -2084,6 +2227,10 @@ if (resumeModal && resumeBtns.length) {
         btn.addEventListener('click', (e) => {
             e.preventDefault();
             lastResumeFocus = document.activeElement;
+            const iframe = document.getElementById('resume-iframe');
+            if (iframe && !iframe.getAttribute('src') && iframe.dataset.src) {
+                iframe.src = iframe.dataset.src;
+            }
             resumeModal.classList.add('active');
             resumeModal.setAttribute('aria-hidden', 'false');
             closeResumeModalBtn?.focus?.();
@@ -2175,14 +2322,14 @@ if (
     if (contactCards) {
         gsap.from('.contact-cards .contact-card', {
             scrollTrigger: {
-                trigger: contactCards,
-                start: 'top 86%',
+                trigger: '#contact',
+                start: 'top 95%',
                 once: true
             },
-            y: 26,
+            y: 24,
             opacity: 0,
-            duration: 0.6,
-            stagger: 0.12,
+            duration: 0.55,
+            stagger: 0.1,
             ease: 'power3.out',
             clearProps: 'transform,opacity'
         });
@@ -2193,8 +2340,8 @@ if (
     if (contactFormEl) {
         gsap.from('#contact-form .input-group, #contact-form .form-actions', {
             scrollTrigger: {
-                trigger: contactFormEl,
-                start: 'top 86%',
+                trigger: '#contact',
+                start: 'top 95%',
                 once: true
             },
             y: 20,
@@ -2211,12 +2358,12 @@ if (
         gsap.from('footer .footer-logo, footer .copyright', {
             scrollTrigger: {
                 trigger: footerEl,
-                start: 'top 95%',
+                start: 'top 98%',
                 once: true
             },
-            y: 16,
+            y: 14,
             opacity: 0,
-            duration: 0.6,
+            duration: 0.55,
             stagger: 0.1,
             ease: 'power2.out',
             clearProps: 'transform,opacity'
@@ -2228,9 +2375,9 @@ if (
     if (aboutImgWrap) {
         gsap.fromTo(
             '#about .about-image-inner',
-            { y: -18 },
+            { y: -16 },
             {
-                y: 18,
+                y: 16,
                 ease: 'none',
                 scrollTrigger: {
                     trigger: aboutImgWrap,
@@ -2273,12 +2420,12 @@ if (
         });
     }
 
-    // About Portrait Clip-Path Curtain Reveal (motion-primitives media-reveal style)
-    const aboutInner = document.querySelector('#about .about-image-inner');
-    if (aboutInner) {
+    // About Portrait Clip-Path Curtain Reveal (applied directly on image so floating badges aren't clipped!)
+    const aboutProfileImg = document.querySelector('#about .profile-img');
+    if (aboutProfileImg) {
         gsap.fromTo(
-            aboutInner,
-            { clipPath: 'inset(12% 0% 12% 0% round 20px)' },
+            aboutProfileImg,
+            { clipPath: 'inset(10% 0% 10% 0% round 20px)' },
             {
                 clipPath: 'inset(0% 0% 0% 0% round 20px)',
                 ease: 'power2.out',
@@ -2292,20 +2439,20 @@ if (
         );
     }
 
-    // Subtle Scroll-Scrubbed Scale Depth on Section Titles
+    // Subtle GPU-composited reveal on Section Titles (avoids layout-thrashing letterSpacing animation)
     gsap.utils.toArray('.section-title').forEach((title) => {
         gsap.fromTo(
             title,
-            { letterSpacing: '0.18em', opacity: 0.65 },
+            { y: 18, opacity: 0.65 },
             {
-                letterSpacing: '0.06em',
+                y: 0,
                 opacity: 1,
                 ease: 'power2.out',
                 scrollTrigger: {
                     trigger: title,
-                    start: 'top 90%',
-                    end: 'top 58%',
-                    scrub: 0.5
+                    start: 'top 92%',
+                    end: 'top 62%',
+                    scrub: 0.45
                 }
             }
         );
@@ -2438,11 +2585,20 @@ if (
 
     function predictWithModel(query) {
         if (!trainedModel || !trainedModel.idf || !trainedModel.intents) return null;
-        const q = (query.toLowerCase().includes('more') || query.toLowerCase().includes('it')) && lastTopic
+        const q = (query.toLowerCase().includes('more') || /\bit\b/i.test(query)) && lastTopic
             ? `${query} ${lastTopic}`
             : query;
-        const tokens = (q.toLowerCase().match(/[a-z0-9]+/g) || []);
-        if (!tokens.length) return null;
+        const rawTokens = (q.toLowerCase().match(/[a-z0-9]+/g) || []);
+        if (!rawTokens.length) return null;
+
+        const stopSet = new Set(trainedModel.stopWords || []);
+        const filtered = rawTokens.filter((t) => !stopSet.has(t));
+        const base = filtered.length ? filtered : rawTokens;
+        const bigrams = [];
+        for (let i = 0; i < base.length - 1; i++) {
+            bigrams.push(`${base[i]}_${base[i + 1]}`);
+        }
+        const tokens = base.concat(bigrams);
 
         const tf = {};
         tokens.forEach((t) => { tf[t] = (tf[t] || 0) + 1; });
@@ -2472,7 +2628,7 @@ if (
                 bestIntent = item.intent;
             }
         }
-        if (bestScore >= 0.12) {
+        if (bestScore >= 0.2) {
             lastTopic = bestIntent.replace(/_/g, ' ');
             return bestReply;
         }
@@ -2486,13 +2642,16 @@ if (
         let best = null;
         let bestScore = 0;
         for (const item of kb) {
-            const score = item.keys.reduce((acc, k) => acc + (q.includes(k) ? 1 : 0), 0);
+            const score = item.keys.reduce((acc, k) => {
+                const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                return acc + (new RegExp(`\\b${escaped}s?\\b`, 'i').test(q) ? 1 : 0);
+            }, 0);
             if (score > bestScore) {
                 bestScore = score;
                 best = item.reply;
             }
         }
-        return best || 'I\'m not sure about that specific detail, but you can ask about Naveen\'s skills, projects (Nexus, Nova, Sentient.js, Aegis), experience, resume, or contact info!';
+        return best || 'I\'m not sure about that specific detail, but you can ask about Naveen\'s skills, projects (Nexus, Nova, Sentient.js, Aegis, SEELAM GROUP, Sky-High Academy), experience, resume, or contact info!';
     }
     window.askPortfolioAI = findBestReply;
 

@@ -18,8 +18,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 3. Remove Page Loader
-    window.addEventListener('load', () => {
+    // 3. Remove Page Loader (safe if load already fired)
+    const hideLoader = () => {
         const loader = document.getElementById('loader');
         if (!loader) return;
         setTimeout(() => {
@@ -27,8 +27,10 @@ document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => {
                 loader.style.display = 'none';
             }, 500);
-        }, 1500); // 1.5s splash screen
-    });
+        }, 1200);
+    };
+    if (document.readyState === 'complete') hideLoader();
+    else window.addEventListener('load', hideLoader);
 
     // 4. Counter Animation
     const counters = document.querySelectorAll('.counter');
@@ -341,7 +343,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (nameInput.trim() && textInput.trim()) {
                 const newReview = { name: nameInput.trim(), text: textInput.trim() };
                 savedReviews.push(newReview);
-                localStorage.setItem('skyhigh_reviews', JSON.stringify(savedReviews));
+                try {
+                    localStorage.setItem('skyhigh_reviews', JSON.stringify(savedReviews));
+                } catch (e) {}
                 
                 renderReviews();
                 addReviewForm.reset();
@@ -387,10 +391,16 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Close when clicking outside the image
+        // Close when clicking outside the image or pressing Escape
         lightbox.addEventListener('click', (e) => {
             if (e.target === lightbox || e.target.classList.contains('lightbox-content')) {
                 lightbox.style.display = 'none';
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (lightbox) lightbox.style.display = 'none';
+                if (modal) modal.style.display = 'none';
             }
         });
     }

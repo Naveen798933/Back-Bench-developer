@@ -1,9 +1,10 @@
-const CACHE_NAME = 'naveen-portfolio-v23';
+const CACHE_NAME = 'naveen-portfolio-v24';
 const ASSETS = [
     './',
     './index.html',
     './styles.css',
     './script.js',
+    './chatbot_model.json',
     './manifest.json'
 ];
 

@@ -5,6 +5,7 @@
 <meta name="google-site-verification" content="Lf4dU8I8Hu8tg7Ykt5FHbIwAeWsWwIgP_YCC5QegDOA" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <title>SEELAM GROUP - Structural Design & Approvals</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='32' fill='%23ffffff'%3ES%3C/text%3E%3C/svg%3E">
   <meta name="description" content="SEELAM GROUP offers structural design, municipal & DTCP approvals, architectural planning, and turnkey construction services.">
   <meta property="og:title" content="SEELAM GROUP - Structural Design & Approvals">
   <meta property="og:description" content="End-to-end structural engineering, building approvals, and construction solutions.">
@@ -204,12 +205,13 @@
       margin: 2.5rem 0 1.5rem;
     }
     .stat-badge {
-      background: white;
+      background: var(--card-bg);
       border-radius: 60px;
       padding: 0.5rem 1.5rem;
       font-weight: 600;
       box-shadow: var(--shadow-sm);
       color: var(--primary);
+      border: 1px solid rgba(99, 102, 241, 0.15);
     }
     .usp-grid {
       display: grid;
@@ -301,10 +303,11 @@
       display: grid;
       grid-template-columns: 1fr;
       gap: 2.5rem;
-      background: white;
+      background: var(--card-bg);
       border-radius: 48px;
       padding: 2.5rem;
       box-shadow: var(--shadow-sm);
+      border: 1px solid rgba(148, 163, 184, 0.2);
       margin: 2rem 0;
     }
     @media (min-width: 768px) {
@@ -337,11 +340,12 @@
     input, select, textarea {
       width: 100%;
       padding: 1rem 1.5rem;
-      border: 1px solid #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.45);
       border-radius: 40px;
       font-family: inherit;
       font-size: 1rem;
-      background: #f8fafc;
+      background: var(--bg-soft);
+      color: var(--text-dark);
     }
     input:focus, select:focus, textarea:focus {
       outline: 2px solid var(--primary-light);
@@ -603,8 +607,10 @@
 
     /* ----- MOBILE UI UPGRADES (< 768px) ----- */
     @media (max-width: 767px) {
-      html, body { overflow-x: hidden; }
+      html, body, main { overflow-x: clip; }
       .section-title { font-size: 1.75rem; }
+      .call-btn-large { font-size: 1.1rem; padding: 0.9rem 1.5rem; max-width: 100%; }
+      .contact-grid { padding: 1.5rem; border-radius: 28px; }
       .estimator-card { padding: 1.25rem; gap: 1.25rem; }
       .filter-btn { min-height: 42px; padding: 0.45rem 0.95rem; font-size: 0.85rem; }
       #backToTopBtn { bottom: 16px; right: 16px; width: 44px; height: 44px; }
@@ -678,7 +684,7 @@
       </div>
 
       <!-- Free consultation banner -->
-      <div style="background: #e0e7ff; border-radius: 60px; padding: 1rem 2rem; display: inline-block; margin: 1rem 0;">🔒 Your information is 100% secure</div>
+      <div style="background: rgba(99, 102, 241, 0.14); color: var(--text-dark); border-radius: 60px; padding: 1rem 2rem; display: inline-block; margin: 1rem 0;">🔒 Your information is 100% secure</div>
     </section>
 
     <!-- WHAT WE OFFER (services) -->
@@ -737,8 +743,8 @@
 
     <!-- Lightbox Modal -->
     <div id="lightbox" class="lightbox" onclick="closeLightbox(event)">
-      <button class="lightbox-close" onclick="closeLightbox(event)">&times;</button>
-      <img id="lightboxImg" src="" alt="Full screen preview">
+      <button class="lightbox-close" onclick="closeLightbox(event)" aria-label="Close lightbox">&times;</button>
+      <img id="lightboxImg" alt="Full screen preview">
     </div>
 
     <!-- ABOUT / WHY CHOOSE US + TIMELINE -->
@@ -773,16 +779,16 @@
     <section class="container">
       <h2 class="section-title">Our Leadership</h2>
       <div class="grid-4" style="margin:2rem 0;">
-        <div class="card" style="text-align:center;"><div style="font-size:4rem; margin-bottom:0.5rem;">👨‍💼</div><h3>R. Seelam</h3><p>Founder & CEO</p><span style="background:#e0e7ff; padding:0.3rem 1rem; border-radius:40px; display:inline-block;">25+ yrs</span></div>
-        <div class="card" style="text-align:center;"><div style="font-size:4rem; margin-bottom:0.5rem;">👩‍💼</div><h3>A. Reddy</h3><p>Chief Engineer</p><span style="background:#e0e7ff; padding:0.3rem 1rem; border-radius:40px;">18+ yrs</span></div>
-        <div class="card" style="text-align:center;"><div style="font-size:4rem; margin-bottom:0.5rem;">👨‍🔧</div><h3>V. Kumar</h3><p>Project Head</p><span style="background:#e0e7ff; padding:0.3rem 1rem; border-radius:40px;">15+ yrs</span></div>
-        <div class="card" style="text-align:center;"><div style="font-size:4rem; margin-bottom:0.5rem;">👩‍🏭</div><h3>P. Sharma</h3><p>Approvals Specialist</p><span style="background:#e0e7ff; padding:0.3rem 1rem; border-radius:40px;">12+ yrs</span></div>
+        <div class="card" style="text-align:center;"><div style="font-size:4rem; margin-bottom:0.5rem;">👨‍💼</div><h3>R. Seelam</h3><p>Founder & CEO</p><span class="stat-badge" style="display:inline-block; margin-top:0.5rem;">25+ yrs</span></div>
+        <div class="card" style="text-align:center;"><div style="font-size:4rem; margin-bottom:0.5rem;">👩‍💼</div><h3>A. Reddy</h3><p>Chief Engineer</p><span class="stat-badge" style="display:inline-block; margin-top:0.5rem;">18+ yrs</span></div>
+        <div class="card" style="text-align:center;"><div style="font-size:4rem; margin-bottom:0.5rem;">👨‍🔧</div><h3>V. Kumar</h3><p>Project Head</p><span class="stat-badge" style="display:inline-block; margin-top:0.5rem;">15+ yrs</span></div>
+        <div class="card" style="text-align:center;"><div style="font-size:4rem; margin-bottom:0.5rem;">👩‍🏭</div><h3>P. Sharma</h3><p>Approvals Specialist</p><span class="stat-badge" style="display:inline-block; margin-top:0.5rem;">12+ yrs</span></div>
       </div>
     </section>
 
     <!-- Google Reviews Badge -->
     <section class="container" style="text-align: center; margin: 2rem 0;">
-      <div style="display:flex; align-items:center; gap:1rem; background:white; padding:1rem 2rem; border-radius:60px; box-shadow:var(--shadow-sm); margin:1rem 0; justify-content: center;">
+      <div style="display:flex; align-items:center; gap:1rem; background:var(--card-bg); border:1px solid rgba(148,163,184,0.2); padding:1rem 2rem; border-radius:60px; box-shadow:var(--shadow-sm); margin:1rem 0; justify-content: center;">
         <span style="font-size:2rem;">⭐</span>
         <div><strong>4.9</strong> (250+ Google Reviews)</div>
         <div style="color:#fbbf24;">★★★★★</div>
@@ -921,12 +927,12 @@
                 <option value="custom">Enter Manual sq.ft</option>
               </select>
               <input type="number" id="manualSqft" placeholder="Enter sq.ft (e.g., 2500)" style="flex:1; padding:1rem; border-radius:40px; border:1px solid #cbd5e1; display:none;" min="100" max="50000">
-              <div id="estimateDisplay" style="flex:100%; text-align:center; padding:1rem; background:#e0e7ff; border-radius:40px;">💰 Estimated Range: ₹1.5L - ₹3L</div>
+              <div id="estimateDisplay" style="flex:100%; text-align:center; padding:1rem; background:rgba(99,102,241,0.14); border-radius:40px;">💰 Estimated Range: ₹1.5L - ₹3L</div>
             </div>
           </div>
           
           <!-- FORM WITH EMAIL NOTIFICATION (Using FormSubmit.co - Free) -->
-          <form action="https://formsubmit.co/ram.19181@gmail.com" method="POST" style="background: #f8fafc; padding: 2rem; border-radius: 40px;">
+          <form action="https://formsubmit.co/ram.19181@gmail.com" method="POST" style="background: var(--bg-soft); border: 1px solid rgba(148,163,184,0.25); padding: 2rem; border-radius: 40px;">
             <!-- FormSubmit Configuration -->
             <input type="hidden" name="_subject" value="🔥 New Project Inquiry from Seelam Group Website">
             <input type="hidden" name="_template" value="table">
@@ -977,8 +983,8 @@
           
           <!-- Trust Badges -->
           <div style="display: flex; justify-content: center; gap: 1rem; margin-top: 1.5rem;">
-            <span style="background: white; padding:0.5rem 1rem; border-radius:40px; box-shadow:var(--shadow-sm);">✓ ISO Certified</span>
-            <span style="background: white; padding:0.5rem 1rem; border-radius:40px; box-shadow:var(--shadow-sm);">✓ Govt Approved</span>
+            <span class="stat-badge">✓ ISO Certified</span>
+            <span class="stat-badge">✓ Govt Approved</span>
           </div>
         </div>
       </div>
@@ -1174,18 +1180,32 @@
     });
   });
 
-  // Back To Top logic
+  // Sticky Navbar, Scroll Progress Bar & Back to Top Logic
+  const siteHeader = document.getElementById('siteHeader');
+  const scrollProgressBar = document.getElementById('scrollProgressBar');
   const backToTopBtn = document.getElementById('backToTopBtn');
+
   window.addEventListener('scroll', () => {
-    if (window.scrollY > 300) {
-      backToTopBtn.classList.add('show');
-    } else {
-      backToTopBtn.classList.remove('show');
+    const scrollY = window.scrollY;
+    if (siteHeader) siteHeader.classList.toggle('scrolled', scrollY > 50);
+
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    if (scrollProgressBar && docHeight > 0) {
+      const progress = Math.min((scrollY / docHeight) * 100, 100);
+      scrollProgressBar.style.width = `${progress}%`;
     }
-  });
-  backToTopBtn.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+
+    if (backToTopBtn) {
+      backToTopBtn.classList.toggle('show', scrollY > 300);
+      backToTopBtn.classList.toggle('visible', scrollY > 300);
+    }
+  }, { passive: true });
+
+  if (backToTopBtn) {
+    backToTopBtn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
 
   // Dark Mode Logic
   const themeToggle = document.getElementById('themeToggle');
@@ -1203,36 +1223,6 @@
     }
   });
 
-  // Sticky Navbar, Scroll Progress Bar & Back to Top Logic
-  const siteHeader = document.getElementById('siteHeader');
-  const scrollProgressBar = document.getElementById('scrollProgressBar');
-  const backToTopBtn = document.getElementById('backToTopBtn');
-
-  window.addEventListener('scroll', () => {
-    const scrollY = window.scrollY;
-    if (scrollY > 50) {
-      siteHeader.classList.add('scrolled');
-    } else {
-      siteHeader.classList.remove('scrolled');
-    }
-
-    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-    if (scrollProgressBar && docHeight > 0) {
-      const progress = Math.min((scrollY / docHeight) * 100, 100);
-      scrollProgressBar.style.width = `${progress}%`;
-    }
-
-    if (backToTopBtn) {
-      backToTopBtn.classList.toggle('visible', scrollY > 350);
-    }
-  });
-
-  if (backToTopBtn) {
-    backToTopBtn.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }
-
   // Lightbox Logic
   const lightbox = document.getElementById('lightbox');
   const lightboxImg = document.getElementById('lightboxImg');
@@ -1245,7 +1235,7 @@
     if (e.target === lightbox || e.target.classList.contains('lightbox-close')) {
       lightbox.classList.remove('active');
       document.body.style.overflow = '';
-      setTimeout(() => lightboxImg.src = '', 300);
+      setTimeout(() => lightboxImg.removeAttribute('src'), 300);
     }
   }
 
@@ -1375,6 +1365,8 @@
     if (!lb || !lb.classList.contains('active')) return;
     if (e.key === 'Escape') {
       lb.classList.remove('active');
+      document.body.style.overflow = '';
+      setTimeout(() => lbImg.removeAttribute('src'), 300);
       return;
     }
     const visibleImgs = galleryImgs.filter((img) => img.style.display !== 'none');

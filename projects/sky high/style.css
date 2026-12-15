@@ -26,14 +26,22 @@
 
 html {
     scroll-behavior: smooth;
+    overflow-x: clip;
 }
 
 body {
     font-family: 'Inter', sans-serif;
     color: var(--bg-dark);
     line-height: 1.6;
-    overflow-x: hidden;
+    overflow-x: clip;
     background: #f8fafc;
+}
+
+main,
+section,
+.rankers,
+.pamphlets {
+    overflow-x: clip;
 }
 
 h1, h2, h3, h4, .logo-txt {
@@ -311,7 +319,7 @@ h1, h2, h3, h4, .logo-txt {
 
 .pamphlet-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: 2.5rem;
     margin-top: 2rem;
 }
@@ -390,7 +398,7 @@ h1, h2, h3, h4, .logo-txt {
 .rankers-carousel {
     display: flex;
     gap: 2rem;
-    overflow-x: auto;
+    overflow: hidden;
     padding: 2rem 0;
     scrollbar-width: none;
 }
