@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-p
 
 <head>
     <meta charset="UTF-8">
@@ -20,7 +19,7 @@ p
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=16">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#00f2fe">
     <meta property="og:title" content="Naveen Kota | Full Stack Developer &amp; AI Enthusiast">
@@ -55,6 +54,14 @@ p
 <body class="dark-theme">
     <!-- Ambient Glow Blob -->
     <div id="ambient-glow"></div>
+
+    <!-- Living Motion Graphics Backdrop -->
+    <div id="motion-bg" aria-hidden="true">
+        <div class="aurora-orb orb-1"></div>
+        <div class="aurora-orb orb-2"></div>
+        <div class="aurora-orb orb-3"></div>
+        <div class="moving-grid"></div>
+    </div>
 
     <!-- Custom Cursor with SVG Scroll Ring -->
     <div class="cursor"></div>
@@ -121,6 +128,10 @@ p
     <main>
         <!-- Hero Section -->
         <section id="home" class="hero">
+            <div class="hero-orbit" aria-hidden="true">
+                <div class="orbit-ring orbit-ring-1"><span class="orbit-node"></span></div>
+                <div class="orbit-ring orbit-ring-2"><span class="orbit-node"></span></div>
+            </div>
             <div class="hero-content">
                 <div class="status-badge fade-up">
                     <span class="status-dot"></span>
@@ -785,7 +796,7 @@ p
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.0/vanilla-tilt.min.js"></script>
 
     <!-- Custom JS -->
-    <script defer src="script.js"></script>
+    <script defer src="script.js?v=16"></script>
 </body>
 
 </html>

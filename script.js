@@ -452,10 +452,10 @@ const initThreeJS = () => {
     
     // Material
     const material = new THREE.PointsMaterial({
-        size: 0.08,
+        size: 0.11,
         color: 0x00f2fe,
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.85,
         blending: THREE.AdditiveBlending
     });
     
@@ -485,10 +485,15 @@ const initThreeJS = () => {
         const elapsedTime = clock.getElapsedTime();
         if (!reduceMotion) {
             rafId = requestAnimationFrame(animate);
-            particlesMesh.rotation.y = elapsedTime * 0.05;
-            particlesMesh.rotation.x = elapsedTime * 0.02;
-            particlesMesh.position.x += (mouseX * 5 - particlesMesh.position.x) * 0.05;
-            particlesMesh.position.y += (-mouseY * 5 - particlesMesh.position.y) * 0.05;
+            particlesMesh.rotation.y = elapsedTime * 0.09;
+            particlesMesh.rotation.x = Math.sin(elapsedTime * 0.25) * 0.12 + elapsedTime * 0.025;
+            particlesMesh.position.x += (mouseX * 7 - particlesMesh.position.x) * 0.06;
+            particlesMesh.position.y += (-mouseY * 7 - particlesMesh.position.y) * 0.06;
+            const pulse = 1 + Math.sin(elapsedTime * 0.9) * 0.04;
+            particlesMesh.scale.set(pulse, pulse, pulse);
+            const scrollNorm = Math.min(window.scrollY / Math.max(document.body.scrollHeight - window.innerHeight, 1), 1);
+            const targetZ = 30 - scrollNorm * 8;
+            camera.position.z += (targetZ - camera.position.z) * 0.05;
         }
         renderer.render(scene, camera);
     };
