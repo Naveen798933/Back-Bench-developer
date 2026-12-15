@@ -1730,12 +1730,28 @@ section[id] {
 }
 
 .project-card {
-    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    transform-style: preserve-3d;
 }
 
 .project-card:hover {
     border-color: rgba(0, 242, 254, 0.35);
     box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35), 0 0 24px rgba(0, 242, 254, 0.12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .tilt-card {
+        transform-style: preserve-3d;
+    }
+    .tilt-card .project-content,
+    .tilt-card .skill-icon,
+    .tilt-card .icon-circle {
+        transform: translateZ(22px);
+    }
+    .js-tilt-glare {
+        border-radius: inherit;
+        pointer-events: none;
+    }
 }
 
 section[id] {
@@ -1978,7 +1994,7 @@ section[id] {
 
 .project-card,
 .contact-card {
-    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .project-card:hover,

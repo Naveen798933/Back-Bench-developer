@@ -1,4 +1,4 @@
-const CACHE_NAME = 'naveen-portfolio-v14';
+const CACHE_NAME = 'naveen-portfolio-v15';
 const ASSETS = [
     './',
     './index.html',

@@ -392,15 +392,34 @@ if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
     }
 }
 
-// --- 8. Vanilla Tilt ---
-if (typeof VanillaTilt !== 'undefined') {
-    VanillaTilt.init(document.querySelectorAll(".tilt-card"), {
-        max: 15,
-        speed: 400,
-        glare: true,
-        "max-glare": 0.2,
-        scale: 1.02
-    });
+// --- 8. Vanilla Tilt (Device-Aware & Layered 3D Refinements) ---
+const canHoverFine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+if (typeof VanillaTilt !== 'undefined' && canHoverFine && !prefersReducedMotion) {
+    const largeTiltCards = document.querySelectorAll('.project-card.tilt-card, .contact-card.tilt-card');
+    if (largeTiltCards.length) {
+        VanillaTilt.init(largeTiltCards, {
+            max: 6,
+            speed: 450,
+            perspective: 1100,
+            glare: true,
+            'max-glare': 0.12,
+            scale: 1.015,
+            gyroscope: false
+        });
+    }
+
+    const compactTiltCards = document.querySelectorAll('.skill-card.tilt-card');
+    if (compactTiltCards.length) {
+        VanillaTilt.init(compactTiltCards, {
+            max: 12,
+            speed: 400,
+            perspective: 900,
+            glare: true,
+            'max-glare': 0.18,
+            scale: 1.03,
+            gyroscope: false
+        });
+    }
 }
 
 // --- 9. Three.js Core WebGL Particles ---
@@ -504,21 +523,36 @@ if (typeof THREE !== 'undefined') {
 // --- 10. Magnetic Buttons ---
 const magnetics = document.querySelectorAll('.magnetic');
 
-if(window.innerWidth > 768) {
+if (canHoverFine && !prefersReducedMotion) {
     magnetics.forEach(btn => {
-        btn.addEventListener('mousemove', (e) => {
-            const rect = btn.getBoundingClientRect();
-            const x = e.clientX - rect.left - rect.width / 2;
-            const y = e.clientY - rect.top - rect.height / 2;
-            
-            // Move item slightly towards mouse
-            btn.style.transform = `translate(${x * 0.3}px, ${y * 0.3}px)`;
-        });
-        
-        btn.addEventListener('mouseleave', () => {
-            // Spring back to original position
-            btn.style.transform = 'translate(0px, 0px)';
-        });
+        if (typeof gsap !== 'undefined') {
+            const xTo = gsap.quickTo(btn, 'x', { duration: 0.45, ease: 'elastic.out(1, 0.45)' });
+            const yTo = gsap.quickTo(btn, 'y', { duration: 0.45, ease: 'elastic.out(1, 0.45)' });
+
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                xTo(x * 0.28);
+                yTo(y * 0.28);
+            });
+
+            btn.addEventListener('mouseleave', () => {
+                xTo(0);
+                yTo(0);
+            });
+        } else {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                btn.style.transform = `translate(${x * 0.28}px, ${y * 0.28}px)`;
+            });
+
+            btn.addEventListener('mouseleave', () => {
+                btn.style.transform = 'translate(0px, 0px)';
+            });
+        }
     });
 }
 
@@ -1362,6 +1396,7 @@ if (filterBtns.length && projectCards.length) {
             btn.classList.add('active');
             const filter = btn.getAttribute('data-filter');
 
+            const visibleCards = [];
             projectCards.forEach(card => {
                 const text = card.textContent.toLowerCase();
                 let match = filter === 'all';
@@ -1369,7 +1404,19 @@ if (filterBtns.length && projectCards.length) {
                 if (filter === 'webgl') match = text.includes('webgl') || text.includes('three.js');
                 if (filter === 'fullstack') match = text.includes('firebase') || text.includes('react') || text.includes('java') || text.includes('spring');
                 card.classList.toggle('is-hidden', !match);
+                if (match) visibleCards.push(card);
             });
+
+            if (typeof gsap !== 'undefined' && !prefersReducedMotion && visibleCards.length) {
+                gsap.fromTo(
+                    visibleCards,
+                    { y: 18, opacity: 0, scale: 0.97 },
+                    { y: 0, opacity: 1, scale: 1, duration: 0.4, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' }
+                );
+            }
+            if (typeof ScrollTrigger !== 'undefined') {
+                setTimeout(() => ScrollTrigger.refresh(), 60);
+            }
         });
     });
 }
@@ -1748,6 +1795,75 @@ if (
             stagger: 0.12,
             ease: 'power3.out',
             clearProps: 'transform,opacity'
+        });
+    }
+
+    // Contact Form Fields & Footer Micro-Reveals
+    const contactFormEl = document.querySelector('#contact-form');
+    if (contactFormEl) {
+        gsap.from('#contact-form .input-group, #contact-form .form-actions', {
+            scrollTrigger: {
+                trigger: contactFormEl,
+                start: 'top 86%',
+                once: true
+            },
+            y: 20,
+            opacity: 0,
+            duration: 0.55,
+            stagger: 0.08,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity'
+        });
+    }
+
+    const footerEl = document.querySelector('footer');
+    if (footerEl) {
+        gsap.from('footer .footer-logo, footer .copyright', {
+            scrollTrigger: {
+                trigger: footerEl,
+                start: 'top 95%',
+                once: true
+            },
+            y: 16,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.1,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity'
+        });
+    }
+
+    // Layered About Portrait Parallax
+    const aboutImgWrap = document.querySelector('#about .about-image-wrapper');
+    if (aboutImgWrap) {
+        gsap.fromTo(
+            '#about .about-image-inner',
+            { y: -18 },
+            {
+                y: 18,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: aboutImgWrap,
+                    start: 'top bottom',
+                    end: 'bottom top',
+                    scrub: 0.6
+                }
+            }
+        );
+    }
+
+    // Scroll-Velocity Skew on Tech Marquee Wrapper (keeps inner CSS marquee running smoothly)
+    const marqueeWrapper = document.querySelector('.tech-marquee-wrapper');
+    if (marqueeWrapper) {
+        const skewTo = gsap.quickTo(marqueeWrapper, 'skewX', { duration: 0.35, ease: 'power3.out' });
+        let skewResetTimer = null;
+        ScrollTrigger.create({
+            onUpdate: (self) => {
+                const v = Math.max(-4, Math.min(4, self.getVelocity() / -450));
+                skewTo(v);
+                clearTimeout(skewResetTimer);
+                skewResetTimer = setTimeout(() => skewTo(0), 120);
+            }
         });
     }
 }
