@@ -211,8 +211,8 @@ h1, h2, h3, h4, h5, h6 {
     left: 0;
     pointer-events: none;
     z-index: 9999;
-    transform: translate(-50%, -50%);
-    transition: transform 0.1s;
+    transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+    will-change: transform;
 }
 
 .cursor-follower {
@@ -224,8 +224,9 @@ h1, h2, h3, h4, h5, h6 {
     left: 0;
     pointer-events: none;
     z-index: 9998;
-    transform: translate(-50%, -50%);
-    transition: width 0.3s, height 0.3s, transform 0.4s cubic-bezier(0.1, 0.8, 0.1, 1);
+    transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+    transition: width 0.25s ease, height 0.25s ease;
+    will-change: transform;
 }
 
 .ring-svg {
@@ -321,15 +322,17 @@ h1, h2, h3, h4, h5, h6 {
 /* --- Ambient Mouse Glow --- */
 #ambient-glow {
     position: fixed;
+    top: 0;
+    left: 0;
     width: 600px;
     height: 600px;
-    background: radial-gradient(circle, rgba(79, 172, 254, 0.15) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(79, 172, 254, 0.16) 0%, rgba(79, 172, 254, 0.05) 38%, transparent 70%);
     border-radius: 50%;
     z-index: 1;
     pointer-events: none;
-    transform: translate(-50%, -50%);
-    transition: width 0.3s, height 0.3s;
-    mix-blend-mode: screen;
+    transform: translate3d(-50%, -50%, 0);
+    transition: opacity 0.3s ease;
+    will-change: transform;
 }
 
 /* --- Premium Buttons --- */
@@ -431,10 +434,15 @@ h1, h2, h3, h4, h5, h6 {
 
 #navbar.scrolled {
     padding: 1rem 0;
-    background: var(--glass-bg);
-    backdrop-filter: blur(15px);
+    background: rgba(5, 5, 5, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow);
+}
+
+body.light-theme #navbar.scrolled {
+    background: rgba(248, 249, 250, 0.86);
 }
 
 .nav-container {
@@ -679,11 +687,12 @@ h1, h2, h3, h4, h5, h6 {
 /* --- Base Glass Card Styles --- */
 .glass-card {
     background: var(--glass-bg);
-    backdrop-filter: blur(15px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border: 1px solid var(--glass-border);
     border-radius: 20px;
     box-shadow: var(--glass-shadow);
-    transition: transform var(--smooth), box-shadow var(--smooth), border-color var(--smooth);
+    transition: box-shadow var(--smooth), border-color var(--smooth);
 }
 
 /* --- Status Badge --- */
@@ -1383,7 +1392,7 @@ footer {
 /* --- Glass Modal --- */
 .modal-overlay {
     position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-    background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(15px);
+    background: rgba(0, 0, 0, 0.82); backdrop-filter: blur(8px);
     z-index: 99999; display: flex; align-items: center; justify-content: center;
     opacity: 0; pointer-events: none; transition: opacity 0.4s var(--smooth);
 }
@@ -2035,8 +2044,8 @@ section[id] {
 }
 
 .modal-overlay.active {
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
 }
 
 /* =========================================================================
@@ -2053,37 +2062,36 @@ section[id] {
 .aurora-orb {
     position: absolute;
     border-radius: 50%;
-    filter: blur(90px);
-    opacity: 0.28;
+    opacity: 0.38;
     will-change: transform;
 }
 
 body.light-theme .aurora-orb {
-    opacity: 0.18;
+    opacity: 0.24;
 }
 
 .aurora-orb.orb-1 {
-    width: min(520px, 65vw);
-    height: min(520px, 65vw);
-    background: radial-gradient(circle, #00f2fe 0%, transparent 70%);
-    top: -12%;
-    left: -8%;
+    width: min(620px, 75vw);
+    height: min(620px, 75vw);
+    background: radial-gradient(circle, rgba(0, 242, 254, 0.45) 0%, rgba(0, 242, 254, 0.14) 36%, transparent 70%);
+    top: -15%;
+    left: -10%;
     animation: orbDrift1 16s ease-in-out infinite alternate;
 }
 
 .aurora-orb.orb-2 {
-    width: min(480px, 60vw);
-    height: min(480px, 60vw);
-    background: radial-gradient(circle, #7c3aed 0%, transparent 70%);
-    bottom: -15%;
-    right: -10%;
+    width: min(580px, 70vw);
+    height: min(580px, 70vw);
+    background: radial-gradient(circle, rgba(124, 58, 237, 0.45) 0%, rgba(124, 58, 237, 0.14) 36%, transparent 70%);
+    bottom: -18%;
+    right: -12%;
     animation: orbDrift2 20s ease-in-out infinite alternate;
 }
 
 .aurora-orb.orb-3 {
-    width: min(360px, 50vw);
-    height: min(360px, 50vw);
-    background: radial-gradient(circle, #4facfe 0%, transparent 70%);
+    width: min(440px, 58vw);
+    height: min(440px, 58vw);
+    background: radial-gradient(circle, rgba(79, 172, 254, 0.4) 0%, rgba(79, 172, 254, 0.12) 36%, transparent 70%);
     top: 38%;
     left: 52%;
     animation: orbDrift3 14s ease-in-out infinite alternate;
@@ -2108,17 +2116,18 @@ body.light-theme .aurora-orb {
     position: absolute;
     left: -25%;
     right: -25%;
-    bottom: -10%;
-    height: 55vh;
+    bottom: -14%;
+    height: 62vh;
     background-image:
-        linear-gradient(to right, rgba(0, 242, 254, 0.08) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(79, 172, 254, 0.08) 1px, transparent 1px);
+        linear-gradient(to right, rgba(0, 242, 254, 0.09) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(79, 172, 254, 0.09) 1px, transparent 1px);
     background-size: 64px 64px;
-    transform: perspective(500px) rotateX(62deg);
+    transform: perspective(500px) rotateX(62deg) translate3d(0, 0, 0);
     transform-origin: center bottom;
-    mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, transparent 85%);
-    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, transparent 85%);
-    animation: gridAdvance 8s linear infinite;
+    mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, transparent 85%);
+    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, transparent 85%);
+    will-change: transform;
+    animation: gridAdvance 6s linear infinite;
 }
 
 body.light-theme .moving-grid {
@@ -2128,8 +2137,8 @@ body.light-theme .moving-grid {
 }
 
 @keyframes gridAdvance {
-    from { background-position: 0 0; }
-    to { background-position: 0 64px; }
+    from { transform: perspective(500px) rotateX(62deg) translate3d(0, 0, 0); }
+    to { transform: perspective(500px) rotateX(62deg) translate3d(0, 64px, 0); }
 }
 
 /* --- Hero Counter-Rotating Orbital Rings --- */

@@ -28,23 +28,34 @@ window.addEventListener('load', () => {
     }
 });
 
-// --- 2. Custom Cursor ---
+// --- 2. Custom Cursor (GPU-composited, zero setTimeout storms) ---
 const cursor = document.querySelector('.cursor');
 const follower = document.querySelector('.cursor-follower');
+const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-if(cursor && follower && window.innerWidth > 768) {
+if (cursor && follower && finePointer) {
+    let targetX = -100, targetY = -100;
+    let curX = -100, curY = -100;
+    let cursorRaf = null;
+
+    const updateCursor = () => {
+        curX += (targetX - curX) * 0.22;
+        curY += (targetY - curY) * 0.22;
+        cursor.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%)`;
+        follower.style.transform = `translate3d(${curX}px, ${curY}px, 0) translate(-50%, -50%)`;
+        if (Math.abs(targetX - curX) > 0.2 || Math.abs(targetY - curY) > 0.2) {
+            cursorRaf = requestAnimationFrame(updateCursor);
+        } else {
+            cursorRaf = null;
+        }
+    };
+
     document.addEventListener('mousemove', (e) => {
-        cursor.style.left = e.clientX + 'px';
-        cursor.style.top = e.clientY + 'px';
-        
-        // Slight delay for follower
-        setTimeout(() => {
-            follower.style.left = e.clientX + 'px';
-            follower.style.top = e.clientY + 'px';
-        }, 80);
-    });
+        targetX = e.clientX;
+        targetY = e.clientY;
+        if (!cursorRaf) cursorRaf = requestAnimationFrame(updateCursor);
+    }, { passive: true });
 
-    // Hover effect on interactables
     const interactables = document.querySelectorAll('a, button, .tilt-card, .image-hover, input, textarea');
     interactables.forEach(el => {
         el.addEventListener('mouseenter', () => cursor.classList.add('hovered'));
@@ -52,27 +63,31 @@ if(cursor && follower && window.innerWidth > 768) {
     });
 }
 
-// --- 3. Scroll Progress & Navbar sticky ---
+// --- 3. Scroll Progress & Navbar sticky (passive + rAF + cached scrollHeight) ---
 const navbar = document.getElementById('navbar');
 const scrollProgress = document.getElementById('scroll-progress');
+const cursorRing = document.querySelector('.cursor-ring');
+let cachedMaxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 1);
+let scrollTicking = false;
+
+const refreshMaxScroll = () => {
+    cachedMaxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 1);
+};
+window.addEventListener('resize', refreshMaxScroll, { passive: true });
+window.addEventListener('load', refreshMaxScroll);
 
 window.addEventListener('scroll', () => {
-    // Navbar
-    if (window.scrollY > 50) {
-        navbar.classList.add('scrolled');
-    } else {
-        navbar.classList.remove('scrolled');
-    }
-
-    // Progress Bar
-    const totalHeight = document.body.scrollHeight - window.innerHeight;
-    const progress = totalHeight > 0 ? Math.min((window.scrollY / totalHeight) * 100, 100) : 0;
-    if (scrollProgress) scrollProgress.style.width = progress + '%';
-    
-    // Cursor Ring Progress
-    const cursorRing = document.querySelector('.cursor-ring');
-    if (cursorRing) cursorRing.style.strokeDashoffset = 283 - (283 * progress / 100);
-});
+    if (scrollTicking) return;
+    scrollTicking = true;
+    requestAnimationFrame(() => {
+        const y = window.scrollY;
+        if (navbar) navbar.classList.toggle('scrolled', y > 50);
+        const progress = Math.min((y / cachedMaxScroll) * 100, 100);
+        if (scrollProgress) scrollProgress.style.width = progress + '%';
+        if (cursorRing) cursorRing.style.strokeDashoffset = 283 - (283 * progress / 100);
+        scrollTicking = false;
+    });
+}, { passive: true });
 
 // --- 4. Dark/Light Theme Toggle ---
 const themeBtn = document.getElementById('theme-toggle');
@@ -433,14 +448,14 @@ const initThreeJS = () => {
     const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.z = 30;
 
-    // Renderer
-    const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+    // Renderer (optimized for smooth 60fps on laptops & mobile)
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: false, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 
     // Particles Geometry
     const particlesGeometry = new THREE.BufferGeometry();
-    const particlesCount = window.innerWidth > 768 ? 2000 : 700; // Optimize for mobile
+    const particlesCount = window.innerWidth > 768 ? 900 : 350;
     
     const posArray = new Float32Array(particlesCount * 3);
     for(let i = 0; i < particlesCount * 3; i++) {
@@ -491,7 +506,7 @@ const initThreeJS = () => {
             particlesMesh.position.y += (-mouseY * 7 - particlesMesh.position.y) * 0.06;
             const pulse = 1 + Math.sin(elapsedTime * 0.9) * 0.04;
             particlesMesh.scale.set(pulse, pulse, pulse);
-            const scrollNorm = Math.min(window.scrollY / Math.max(document.body.scrollHeight - window.innerHeight, 1), 1);
+            const scrollNorm = Math.min(window.scrollY / cachedMaxScroll, 1);
             const targetZ = 30 - scrollNorm * 8;
             camera.position.z += (targetZ - camera.position.z) * 0.05;
         }
@@ -607,28 +622,36 @@ if(contactForm) {
     });
 }
 
-// --- 13. Ambient Glow Tracker ---
+// --- 13. Ambient Glow Tracker (GPU-composited translate3d, zero layout thrash) ---
 const ambientGlow = document.getElementById('ambient-glow');
-if(ambientGlow && window.innerWidth > 768) {
+if (ambientGlow && finePointer && !prefersReducedMotion) {
+    let gx = window.innerWidth / 2;
+    let gy = window.innerHeight / 2;
+    let glowScale = 1;
+    let glowRaf = null;
+
+    const drawGlow = () => {
+        ambientGlow.style.transform = `translate3d(${gx}px, ${gy}px, 0) translate(-50%, -50%) scale(${glowScale})`;
+        glowRaf = null;
+    };
+
     document.addEventListener('mousemove', (e) => {
-        requestAnimationFrame(() => {
-            ambientGlow.style.left = e.clientX + 'px';
-            ambientGlow.style.top = e.clientY + 'px';
-        });
-    });
-    
-    // Expand glow on interactive elements
+        gx = e.clientX;
+        gy = e.clientY;
+        if (!glowRaf) glowRaf = requestAnimationFrame(drawGlow);
+    }, { passive: true });
+
     const interactables = document.querySelectorAll('a, button, .tilt-card');
     interactables.forEach(el => {
         el.addEventListener('mouseenter', () => {
-            ambientGlow.style.width = '800px';
-            ambientGlow.style.height = '800px';
-            ambientGlow.style.background = 'radial-gradient(circle, rgba(79, 172, 254, 0.25) 0%, transparent 70%)';
+            glowScale = 1.28;
+            ambientGlow.style.opacity = '1';
+            if (!glowRaf) glowRaf = requestAnimationFrame(drawGlow);
         });
         el.addEventListener('mouseleave', () => {
-            ambientGlow.style.width = '600px';
-            ambientGlow.style.height = '600px';
-            ambientGlow.style.background = 'radial-gradient(circle, rgba(79, 172, 254, 0.15) 0%, transparent 70%)';
+            glowScale = 1;
+            ambientGlow.style.opacity = '0.85';
+            if (!glowRaf) glowRaf = requestAnimationFrame(drawGlow);
         });
     });
 }
@@ -940,9 +963,10 @@ function initSkillGlobe() {
 
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let rafId = null;
+    let inView = true;
 
     function animate() {
-        if (document.hidden) {
+        if (document.hidden || !inView) {
             rafId = null;
             return;
         }
@@ -954,8 +978,18 @@ function initSkillGlobe() {
         renderer.render(scene, camera);
     }
 
+    if ('IntersectionObserver' in window) {
+        const globeObserver = new IntersectionObserver((entries) => {
+            inView = entries[0]?.isIntersecting ?? true;
+            if (inView && !document.hidden && !reduceMotion && rafId === null) {
+                animate();
+            }
+        }, { threshold: 0.05 });
+        globeObserver.observe(container);
+    }
+
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && !reduceMotion && rafId === null) {
+        if (!document.hidden && inView && !reduceMotion && rafId === null) {
             animate();
         }
     });
