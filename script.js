@@ -1272,7 +1272,7 @@ window.addEventListener('load', initSkillGlobe);
         refreshAwakeTimer();
     }
 
-    function speakResponse(text, keepListening = false, onComplete = null) {
+    function speakResponse(text, keepListening = false, onComplete = null, allowAutoplayProbe = false) {
         const soundIcon = document.querySelector('#sound-toggle i');
         const isMuted = soundIcon && soundIcon.classList.contains('fa-volume-xmark');
         if (!text || !('speechSynthesis' in window) || isMuted) {
@@ -1283,7 +1283,10 @@ window.addEventListener('load', initSkillGlobe);
         }
 
         if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
-        try { window.speechSynthesis.cancel(); } catch (e) {}
+        try {
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.resume();
+        } catch (e) {}
 
         const prevState = state;
         const utterance = new SpeechSynthesisUtterance(text);
@@ -1299,7 +1302,7 @@ window.addEventListener('load', initSkillGlobe);
 
         let finished = false;
         let started = false;
-        const maxDuration = Math.max(4500, Math.min(18000, text.length * 95));
+        const maxDuration = Math.max(5000, Math.min(20000, text.length * 100));
         let autoplayProbe = null;
 
         const finishSpeak = () => {
@@ -1327,19 +1330,24 @@ window.addEventListener('load', initSkillGlobe);
             if (autoplayProbe) { clearTimeout(autoplayProbe); autoplayProbe = null; }
             isSpeaking = true;
             setState(STATES.SPEAKING);
+            if (speakSafetyTimer) clearTimeout(speakSafetyTimer);
             speakSafetyTimer = setTimeout(finishSpeak, maxDuration);
         };
         utterance.onend = finishSpeak;
         utterance.onerror = () => finishSpeak();
 
-        // If browser blocks autoplay speech, fail fast in 350ms without locking state or mic!
-        autoplayProbe = setTimeout(() => {
-            if (!started && !finished) {
-                try { window.speechSynthesis.cancel(); } catch (e) {}
-                if (state === STATES.SPEAKING) setState(prevState);
-                finishSpeak();
-            }
-        }, 350);
+        // Only probe autoplay block on unprompted page-open greeting (1500ms handles slow macOS/Chrome TTS init)
+        if (allowAutoplayProbe) {
+            autoplayProbe = setTimeout(() => {
+                if (!started && !finished) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                    if (state === STATES.SPEAKING) setState(prevState);
+                    finishSpeak();
+                }
+            }, 1500);
+        } else {
+            speakSafetyTimer = setTimeout(finishSpeak, maxDuration);
+        }
 
         try {
             window.speechSynthesis.speak(utterance);
@@ -1364,23 +1372,20 @@ window.addEventListener('load', initSkillGlobe);
             scheduleHide(5500);
         }
 
-        const didQueue = speakResponse(WELCOME_MESSAGE, false, (didStart) => {
-            if (didStart || fromGesture) {
-                welcomeSpoken = true;
-                welcomePendingGesture = false;
-                try { sessionStorage.setItem('portfolio_welcome_played', '1'); } catch (e) {}
-            } else {
-                welcomePendingGesture = true;
-            }
-        });
-
-        if (!didQueue && !fromGesture) {
-            welcomePendingGesture = true;
-        } else if (fromGesture) {
-            welcomeSpoken = true;
-            welcomePendingGesture = false;
-            try { sessionStorage.setItem('portfolio_welcome_played', '1'); } catch (e) {}
-        }
+        speakResponse(
+            WELCOME_MESSAGE,
+            false,
+            (didStart) => {
+                if (didStart) {
+                    welcomeSpoken = true;
+                    welcomePendingGesture = false;
+                    try { sessionStorage.setItem('portfolio_welcome_played', '1'); } catch (e) {}
+                } else {
+                    welcomePendingGesture = true;
+                }
+            },
+            !fromGesture
+        );
     }
 
     window.__triggerVoiceWelcome = () => playWelcomeGreeting(false);
@@ -1406,7 +1411,13 @@ window.addEventListener('load', initSkillGlobe);
         try {
             recognition.start();
         } catch (e) {
-            // Ignore InvalidStateError when engine is already starting
+            // Retry shortly if browser is still tearing down the previous recognition session
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => {
+                if (!isRecognizing && !permDeniedPermanently && state !== STATES.ERROR && state !== STATES.SUSPENDED) {
+                    try { recognition.start(); } catch (err) {}
+                }
+            }, 600);
         }
     }
 
@@ -1587,22 +1598,45 @@ window.addEventListener('load', initSkillGlobe);
     recognition.onend = () => {
         isRecognizing = false;
         if (permDeniedPermanently || state === STATES.ERROR || state === STATES.SUSPENDED) return;
-        if (state === STATES.STANDBY || state === STATES.LISTENING || state === STATES.SPEAKING || state === STATES.INITIALIZING) {
+        if (state === STATES.PROCESSING || state === STATES.EXECUTING) {
+            setState(STATES.STANDBY);
+        }
+        if (state === STATES.STANDBY || state === STATES.LISTENING || state === STATES.SPEAKING || state === STATES.INITIALIZING || state === STATES.WAKE_WORD_DETECTED) {
             if (retryTimer) clearTimeout(retryTimer);
-            retryTimer = setTimeout(startRecognitionSafe, 300);
+            retryTimer = setTimeout(startRecognitionSafe, 250);
             return;
         }
         if (retryCount >= MAX_ERROR_RETRIES) {
             setState(STATES.RECOVERING, 'Reconnecting voice assistant...');
-            retryTimer = setTimeout(() => { retryCount = 0; startRecognitionSafe(); }, 5000);
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => { retryCount = 0; setState(STATES.STANDBY); startRecognitionSafe(); }, 3000);
             return;
         }
-        const delay = Math.min(300 * Math.pow(2, retryCount), 4800);
+        const delay = Math.min(300 * Math.pow(2, retryCount), 3000);
         retryCount++;
         setState(STATES.RECOVERING);
         if (retryTimer) clearTimeout(retryTimer);
         retryTimer = setTimeout(startRecognitionSafe, delay);
     };
+
+    // Self-healing Watchdog: prevents silent mid-session drop-offs during extended listening
+    setInterval(() => {
+        if (
+            micPermissionGranted &&
+            !permDeniedPermanently &&
+            !document.hidden &&
+            !isSpeaking &&
+            !isRecognizing &&
+            state !== STATES.ERROR &&
+            state !== STATES.PERMISSION_REQUIRED &&
+            state !== STATES.SUSPENDED
+        ) {
+            if (state === STATES.RECOVERING || state === STATES.PROCESSING || state === STATES.EXECUTING) {
+                setState(STATES.STANDBY);
+            }
+            startRecognitionSafe();
+        }
+    }, 3500);
 
     window.addEventListener('online', () => {
         if (!permDeniedPermanently && !isRecognizing) {
@@ -1673,7 +1707,7 @@ window.addEventListener('load', initSkillGlobe);
     let gestureHandled = false;
     const autoUnlockOnFirstGesture = (e) => {
         if (e.target?.closest?.('#sound-toggle')) return;
-        if (welcomePendingGesture && !welcomeSpoken) {
+        if (!welcomeSpoken && !isSpeaking) {
             playWelcomeGreeting(true);
         }
         if (!gestureHandled && !permDeniedPermanently && !isRecognizing && state !== STATES.ERROR) {
