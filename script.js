@@ -1197,6 +1197,7 @@ window.addEventListener('load', initSkillGlobe);
     let isRecognizing = false;
     let isSpeaking = false;
     let speechCooldownUntil = 0;
+    let lastEngineActivity = Date.now();
     let retryCount = 0;
     const MAX_ERROR_RETRIES = 6;
     let permDeniedPermanently = false;
@@ -1284,8 +1285,13 @@ window.addEventListener('load', initSkillGlobe);
 
         if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
         try {
-            window.speechSynthesis.cancel();
-            window.speechSynthesis.resume();
+            // Avoid macOS Chrome silent-drop bug: only cancel if speechSynthesis is actually busy
+            if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                window.speechSynthesis.cancel();
+            }
+            if (window.speechSynthesis.paused) {
+                window.speechSynthesis.resume();
+            }
         } catch (e) {}
 
         const prevState = state;
@@ -1312,7 +1318,7 @@ window.addEventListener('load', initSkillGlobe);
             if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
             const wasSpeaking = isSpeaking;
             isSpeaking = false;
-            if (wasSpeaking) speechCooldownUntil = Date.now() + 650;
+            if (wasSpeaking) speechCooldownUntil = Date.now() + 550;
 
             if (keepListening) {
                 enterAwakeWindow();
@@ -1336,7 +1342,6 @@ window.addEventListener('load', initSkillGlobe);
         utterance.onend = finishSpeak;
         utterance.onerror = () => finishSpeak();
 
-        // Only probe autoplay block on unprompted page-open greeting (1500ms handles slow macOS/Chrome TTS init)
         if (allowAutoplayProbe) {
             autoplayProbe = setTimeout(() => {
                 if (!started && !finished) {
@@ -1344,7 +1349,7 @@ window.addEventListener('load', initSkillGlobe);
                     if (state === STATES.SPEAKING) setState(prevState);
                     finishSpeak();
                 }
-            }, 1500);
+            }, 1200);
         } else {
             speakSafetyTimer = setTimeout(finishSpeak, maxDuration);
         }
@@ -1366,6 +1371,17 @@ window.addEventListener('load', initSkillGlobe);
             if (!fromGesture && sessionStorage.getItem('portfolio_welcome_played') === '1') return;
         } catch (e) {}
 
+        // If browser hasn't received any user gesture yet, wait for first pointer/key interaction so Chrome never drops/blocks it
+        if (!fromGesture && navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+            welcomePendingGesture = true;
+            if (feedback) {
+                feedback.textContent = "Click anywhere once for Voice Welcome & 'Hey Naveen'";
+                feedback.classList.add('active');
+                scheduleHide(5500);
+            }
+            return;
+        }
+
         if (feedback) {
             feedback.textContent = "Welcome! Say 'Hey Naveen' to explore with your voice.";
             feedback.classList.add('active');
@@ -1376,7 +1392,7 @@ window.addEventListener('load', initSkillGlobe);
             WELCOME_MESSAGE,
             false,
             (didStart) => {
-                if (didStart) {
+                if (didStart || fromGesture) {
                     welcomeSpoken = true;
                     welcomePendingGesture = false;
                     try { sessionStorage.setItem('portfolio_welcome_played', '1'); } catch (e) {}
@@ -1496,14 +1512,19 @@ window.addEventListener('load', initSkillGlobe);
     recognition.onstart = () => {
         isRecognizing = true;
         micPermissionGranted = true;
+        lastEngineActivity = Date.now();
         retryCount = 0;
         if (state === STATES.INITIALIZING || state === STATES.PERMISSION_REQUIRED || state === STATES.RECOVERING) {
             setState(STATES.STANDBY);
         }
     };
 
+    recognition.onaudiostart = () => { lastEngineActivity = Date.now(); };
+    recognition.onspeechstart = () => { lastEngineActivity = Date.now(); };
+
     recognition.onresult = (event) => {
         retryCount = 0;
+        lastEngineActivity = Date.now();
         if (isSpeaking || Date.now() < speechCooldownUntil) return;
 
         const res = event.results[event.results.length - 1];
@@ -1619,18 +1640,34 @@ window.addEventListener('load', initSkillGlobe);
         retryTimer = setTimeout(startRecognitionSafe, delay);
     };
 
-    // Self-healing Watchdog: prevents silent mid-session drop-offs during extended listening
+    // Self-healing Watchdog + 45s Proactive Stream Refresh (prevents Chrome Web Speech API silent stalls)
     setInterval(() => {
         if (
-            micPermissionGranted &&
-            !permDeniedPermanently &&
-            !document.hidden &&
-            !isSpeaking &&
-            !isRecognizing &&
-            state !== STATES.ERROR &&
-            state !== STATES.PERMISSION_REQUIRED &&
-            state !== STATES.SUSPENDED
+            !micPermissionGranted ||
+            permDeniedPermanently ||
+            document.hidden ||
+            isSpeaking ||
+            state === STATES.ERROR ||
+            state === STATES.PERMISSION_REQUIRED ||
+            state === STATES.SUSPENDED
         ) {
+            return;
+        }
+
+        const idleAge = Date.now() - lastEngineActivity;
+        if (isRecognizing && state === STATES.STANDBY && idleAge >= 45000) {
+            // Proactively cycle the Web Speech stream before Chrome silently stalls at ~60s
+            lastEngineActivity = Date.now();
+            try {
+                if (typeof recognition.abort === 'function') recognition.abort();
+                else recognition.stop();
+            } catch (e) {}
+            isRecognizing = false;
+            setTimeout(startRecognitionSafe, 250);
+            return;
+        }
+
+        if (!isRecognizing) {
             if (state === STATES.RECOVERING || state === STATES.PROCESSING || state === STATES.EXECUTING) {
                 setState(STATES.STANDBY);
             }
@@ -1703,7 +1740,7 @@ window.addEventListener('load', initSkillGlobe);
         setState(STATES.PERMISSION_REQUIRED);
     }
 
-    // Automatic first-interaction unlock: runs synchronously in user gesture for Chrome/Safari
+    // Automatic first-interaction unlock in capture phase (fires even if child buttons stopPropagation)
     let gestureHandled = false;
     const autoUnlockOnFirstGesture = (e) => {
         if (e.target?.closest?.('#sound-toggle')) return;
@@ -1715,9 +1752,8 @@ window.addEventListener('load', initSkillGlobe);
             startRecognitionSafe();
         }
     };
-    document.addEventListener('click', autoUnlockOnFirstGesture, { passive: true });
-    document.addEventListener('touchstart', autoUnlockOnFirstGesture, { passive: true });
-    document.addEventListener('keydown', autoUnlockOnFirstGesture, { passive: true });
+    document.addEventListener('pointerdown', autoUnlockOnFirstGesture, { capture: true, passive: true });
+    document.addEventListener('keydown', autoUnlockOnFirstGesture, { capture: true, passive: true });
 })();
 
 // --- 21. Title Mask Scroll Trigger ---
